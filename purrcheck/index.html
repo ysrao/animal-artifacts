@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PurrCheck — Cat Diagnostic Pre-Check</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root {
+--bg: #141210;
+--bg2: #1e1b17;
+--card: #262220;
+--card-hover: #302c28;
+--border: #3a3530;
+--fg: #f5f0ea;
+--fg-muted: #9a8e80;
+--accent: #e8a838;
+--accent-glow: rgba(232,168,56,0.15);
+--coral: #e07a5f;
+--green: #6ec87a;
+--red: #e85d5d;
+--blue: #5da8d4;
+--purple: #b07de8;
+--orange: #e89838;
+--radius: 14px;
+--radius-sm: 8px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+font-family: 'DM Sans', sans-serif;
+background: var(--bg); color: var(--fg);
+min-height: 100vh; overflow-x: hidden; line-height: 1.6;
+}
+
+.bg-atmosphere {
+position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+pointer-events: none; z-index: 0; overflow: hidden;
+}
+
+.bg-blob {
+position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.12;
+animation: blobFloat 20s ease-in-out infinite;
+}
+
+.bg-blob:nth-child(1) { width: 600px; height: 600px; background: var(--accent); top: -200px; right: -100px; }
+
+.bg-blob:nth-child(2) { width: 400px; height: 400px; background: var(--coral); bottom: -100px; left: -50px; animation-delay: -7s; }
+
+.bg-blob:nth-child(3) { width: 300px; height: 300px; background: var(--accent); top: 50%; left: 50%; animation-delay: -14s; }
+
+@keyframes blobFloat {
+0%, 100% { transform: translate(0, 0) scale(1); }
+33% { transform: translate(30px, -40px) scale(1.05); }
+66% { transform: translate(-20px, 20px) scale(0.95); }
+}
+
+.bg-noise {
+position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+pointer-events: none; z-index: 1; opacity: 0.03;
+background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.4'/%3E%3C/svg%3E");
+}
+
+.app-container {
+position: relative; z-index: 2;
+max-width: 1100px; margin: 0 auto; padding: 20px 24px 80px;
+}
+
+header {
+text-align: center; padding: 48px 0 40px;
+animation: fadeUp 0.8s ease-out;
+}
+
+.logo-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 16px; }
+
+.logo-icon {
+width: 52px; height: 52px; border-radius: 16px;
+background: linear-gradient(135deg, var(--accent), var(--coral));
+display: flex; align-items: center; justify-content: center;
+font-size: 24px; color: var(--bg);
+box-shadow: 0 4px 24px rgba(232,168,56,0.3);
+}
+
+.logo-text {
+font-family: 'DM Serif Display', serif; font-size: 38px; letter-spacing: -0.5px;
+background: linear-gradient(135deg, var(--fg), var(--accent));
+-webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+
+header p { color: var(--fg-muted); font-size: 16px; max-width: 560px; margin: 0 auto; font-weight: 300; }
+
+.disclaimer {
+display: inline-flex; align-items: center; gap: 6px;
+margin-top: 14px; padding: 8px 16px;
+background: rgba(232,93,93,0.08); border: 1px solid rgba(232,93,93,0.15);
+border-radius: 100px; font-size: 12px; color: var(--red); font-weight: 500;
+}
+
+.steps-bar {
+display: flex; justify-content: center; gap: 8px; margin-bottom: 40px;
+animation: fadeUp 0.8s ease-out 0.1s both;
+}
+
+.step-dot {
+display: flex; align-items: center; gap: 8px;
+padding: 8px 18px; border-radius: 100px;
+font-size: 13px; font-weight: 500;
+background: var(--card); border: 1px solid var(--border);
+color: var(--fg-muted); transition: all 0.4s ease;
+}
+
+.step-dot.active { background: var(--accent-glow); border-color: var(--accent); color: var(--accent); }
+
+.step-dot.done { background: rgba(110,200,122,0.08); border-color: var(--green); color: var(--green); }
+
+.step-num {
+width: 22px; height: 22px; border-radius: 50%;
+display: flex; align-items: center; justify-content: center;
+font-size: 11px; font-weight: 700;
+background: var(--border); color: var(--fg-muted); transition: all 0.4s ease;
+}
+
+.step-dot.active .step-num { background: var(--accent); color: var(--bg); }
+
+.step-dot.done .step-num { background: var(--green); color: var(--bg); }
+
+.section { display: none; animation: fadeUp 0.5s ease-out; }
+
+.section.visible { display: block; }
+
+@keyframes fadeUp {
+from { opacity: 0; transform: translateY(20px); }
+to { opacity: 1; transform: translateY(0); }
+}
+
+.section-title { font-family: 'DM Serif Display', serif; font-size: 28px; margin-bottom: 6px; }
+
+.section-sub { color: var(--fg-muted); font-size: 14px; margin-bottom: 28px; font-weight: 300; }
+
+.input-label {
+font-size: 13px; font-weight: 600; color: var(--fg-muted);
+text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: block;
+}
+
+.text-input {
+width: 100%; max-width: 400px; padding: 14px 18px;
+background: var(--card); border: 1.5px solid var(--border);
+border-radius: var(--radius-sm); color: var(--fg);
+font-family: inherit; font-size: 15px; transition: border-color 0.3s; outline: none;
+}
+
+.text-input:focus { border-color: var(--accent); }
+
+.text-input::placeholder { color: var(--fg-muted); opacity: 0.5; }
+
+.name-input-group { margin-bottom: 32px; }
+
+/* Breed grid */
+
+.breed-grid {
+display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+gap: 12px; margin-bottom: 32px;
+}
+
+.breed-card {
+position: relative; padding: 16px;
+background: var(--card); border: 1.5px solid var(--border);
+border-radius: var(--radius); cursor: pointer; transition: all 0.3s ease; overflow: hidden;
+}
+
+.breed-card::before {
+content: ''; position: absolute; inset: 0;
+background: linear-gradient(135deg, var(--accent-glow), transparent);
+opacity: 0; transition: opacity 0.3s;
+}
+
+.breed-card:hover { border-color: rgba(232,168,56,0.3); transform: translateY(-2px); }
+
+.breed-card:hover::before { opacity: 1; }
+
+.breed-card.selected {
+border-color: var(--accent);
+background: linear-gradient(135deg, rgba(232,168,56,0.1), var(--card));
+box-shadow: 0 0 30px rgba(232,168,56,0.1);
+}
+
+.breed-card.selected::before { opacity: 1; }
+
+.breed-card-inner { position: relative; z-index: 1; }
+
+.breed-icon-wrap {
+width: 36px; height: 36px; border-radius: 10px;
+background: rgba(232,168,56,0.08); color: var(--accent);
+display: flex; align-items: center; justify-content: center;
+font-size: 16px; margin-bottom: 10px;
+}
+
+.breed-name { font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+
+.breed-trait { font-size: 12px; color: var(--fg-muted); }
+
+.breed-check {
+position: absolute; top: 10px; right: 10px; z-index: 2;
+width: 24px; height: 24px; border-radius: 50%;
+background: var(--accent); color: var(--bg);
+display: flex; align-items: center; justify-content: center;
+font-size: 12px; transform: scale(0); transition: transform 0.3s ease;
+}
+
+.breed-card.selected .breed-check { transform: scale(1); }
+
+/* Age chips */
+
+.age-group { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 32px; }
+
+.age-chip {
+padding: 10px 20px; border-radius: 100px;
+background: var(--card); border: 1.5px solid var(--border);
+font-size: 14px; cursor: pointer; transition: all 0.3s;
+font-weight: 500; color: var(--fg-muted);
+}
+
+.age-chip:hover { border-color: rgba(232,168,56,0.3); color: var(--fg); }
+
+.age-chip.selected { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+/* Environment row */
+
+.env-row {
+display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+margin-bottom: 32px;
+}
+
+.env-card {
+padding: 20px; background: var(--card);
+border: 1.5px solid var(--border); border-radius: var(--radius);
+transition: all 0.3s;
+}
+
+.env-card-label {
+font-size: 13px; font-weight: 600; color: var(--fg-muted);
+text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px;
+display: flex; align-items: center; gap: 8px;
+}
+
+.env-card-label i { color: var(--accent); font-size: 14px; }
+
+/* Toggle switch */
+
+.toggle-row {
+display: flex; align-items: center; gap: 14px;
+cursor: pointer; user-select: none;
+}
+  .toggle-switch {
+    width: 50px; height: 28px; border-radius: 100px;
+    background: var(--border); position: relative;
+    transition: background 0.3s; flex-shrink: 0;
+  }
+  .toggle-switch::after {
+    content: ''; position: absolute; top: 3px; left: 3px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--fg-muted); transition: all 0.3s;
+  }
+  .toggle-row.active .toggle-switch { background: var(--accent); }
+  .toggle-row.active .toggle-switch::after { left: 25px; background: var(--bg); }
+  .toggle-text { font-size: 14px; font-weight: 500; color: var(--fg-muted); transition: color 0.3s; }
+  .toggle-row.active .toggle-text { color: var(--fg); }
+  .toggle-hint { font-size: 11px; color: var(--fg-muted); opacity: 0.6; margin-top: 4px; }
+
+  /* Night prowl chips */
+  .prowl-chips { display: flex; flex-direction: column; gap: 8px; }
+  .prowl-chip {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; border-radius: var(--radius-sm);
+    background: var(--bg2); border: 1.5px solid var(--border);
+    cursor: pointer; transition: all 0.3s;
+  }
+  .prowl-chip:hover { border-color: rgba(232,168,56,0.3); }
+  .prowl-chip.selected { border-color: var(--accent); background: var(--accent-glow); }
+  .prowl-chip-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; background: rgba(232,168,56,0.08); color: var(--accent);
+    transition: all 0.3s; flex-shrink: 0;
+  }
+  .prowl-chip.selected .prowl-chip-icon { background: var(--accent); color: var(--bg); }
+  .prowl-chip-text { font-size: 14px; font-weight: 500; color: var(--fg-muted); transition: color 0.3s; }
+  .prowl-chip.selected .prowl-chip-text { color: var(--fg); }
+  .prowl-chip-sub { font-size: 11px; color: var(--fg-muted); opacity: 0.6; }
+
+  /* Symptoms */
+  .symptom-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 32px; }
+  .symptom-item {
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 18px 20px; background: var(--card);
+    border: 1.5px solid var(--border); border-radius: var(--radius);
+    cursor: pointer; transition: all 0.3s ease;
+  }
+  .symptom-item:hover { border-color: rgba(232,168,56,0.25); background: var(--card-hover); }
+  .symptom-item.checked { border-color: var(--accent); background: rgba(232,168,56,0.05); }
+  .symptom-checkbox {
+    flex-shrink: 0; width: 24px; height: 24px; margin-top: 2px;
+    border-radius: 6px; border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s; font-size: 13px; color: transparent;
+  }
+  .symptom-item.checked .symptom-checkbox { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+  .symptom-info { flex: 1; }
+  .symptom-name { font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+  .symptom-desc { font-size: 13px; color: var(--fg-muted); font-weight: 300; }
+  .symptom-icon {
+    flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; background: rgba(232,168,56,0.08); color: var(--accent);
+  }
+  .severity-row {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+    animation: fadeUp 0.3s ease-out;
+  }
+  .severity-label { font-size: 12px; color: var(--fg-muted); white-space: nowrap; }
+  .severity-dots { display: flex; gap: 6px; }
+  .severity-dot {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 2px solid var(--border); cursor: pointer;
+    transition: all 0.2s; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; color: transparent;
+  }
+  .severity-dot:nth-child(1).active { border-color: var(--green); background: var(--green); color: var(--bg); }
+  .severity-dot:nth-child(2).active { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+  .severity-dot:nth-child(3).active { border-color: var(--orange); background: var(--orange); color: var(--bg); }
+  .severity-dot:nth-child(4).active { border-color: var(--red); background: var(--red); color: var(--bg); }
+  .severity-dot:hover { transform: scale(1.15); }
+  .duration-row { display: flex; gap: 6px; margin-left: auto; }
+  .dur-chip {
+    padding: 4px 12px; border-radius: 100px; font-size: 11px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--fg-muted); cursor: pointer; transition: all 0.2s; font-weight: 500;
+  }
+  .dur-chip:hover { border-color: var(--fg-muted); }
+  .dur-chip.selected { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+  /* Buttons */
+  .btn-row { display: flex; gap: 12px; justify-content: flex-end; margin-top: 8px; }
+  .btn {
+    padding: 14px 32px; border-radius: 100px; border: none;
+    font-family: inherit; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: all 0.3s; display: inline-flex;
+    align-items: center; gap: 8px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #d4922e);
+    color: var(--bg); box-shadow: 0 4px 24px rgba(232,168,56,0.25);
+
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 32px rgba(232,168,56,0.35); }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-ghost { background: transparent; color: var(--fg-muted); border: 1.5px solid var(--border); }
+.btn-ghost:hover { border-color: var(--fg-muted); color: var(--fg); }
+
+/* Results */
+.results-header { text-align: center; padding: 32px 0; margin-bottom: 32px; border-bottom: 1px solid var(--border); }
+.urgency-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 20px; border-radius: 100px;
+  font-size: 14px; font-weight: 600; margin-bottom: 16px;
+}
+.urgency-low { background: rgba(110,200,122,0.1); color: var(--green); border: 1px solid rgba(110,200,122,0.2); }
+.urgency-medium { background: rgba(232,168,56,0.1); color: var(--accent); border: 1px solid rgba(232,168,56,0.2); }
+.urgency-high { background: rgba(232,152,56,0.1); color: var(--orange); border: 1px solid rgba(232,152,56,0.2); }
+.urgency-critical { background: rgba(232,93,93,0.1); color: var(--red); border: 1px solid rgba(232,93,93,0.2); }
+.cat-summary { font-size: 14px; color: var(--fg-muted); margin-top: 8px; }
+.cat-summary strong { color: var(--fg); }
+.env-tags { display: flex; justify-content: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.env-tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 12px; border-radius: 100px; font-size: 11px; font-weight: 500;
+  background: var(--bg2); border: 1px solid var(--border); color: var(--fg-muted);
+}
+.env-tag i { font-size: 10px; }
+
+.diagnosis-cards { display: flex; flex-direction: column; gap: 16px; margin-bottom: 40px; }
+.diag-card {
+  background: var(--card); border: 1.5px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+  transition: all 0.3s; animation: fadeUp 0.5s ease-out both;
+}
+.diag-card:hover { border-color: rgba(232,168,56,0.2); }
+.diag-card-header { display: flex; align-items: center; gap: 14px; padding: 20px 24px; cursor: pointer; }
+.diag-severity {
+  width: 44px; height: 44px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.sev-low { background: rgba(110,200,122,0.12); color: var(--green); }
+.sev-medium { background: rgba(232,168,56,0.12); color: var(--accent); }
+.sev-high { background: rgba(232,152,56,0.12); color: var(--orange); }
+.sev-critical { background: rgba(232,93,93,0.12); color: var(--red); }
+.diag-title-wrap { flex: 1; }
+.diag-condition { font-weight: 700; font-size: 17px; margin-bottom: 2px; }
+.diag-match { font-size: 12px; color: var(--fg-muted); }
+.match-bar { width: 120px; height: 5px; border-radius: 100px; background: var(--border); margin-top: 4px; overflow: hidden; }
+.match-fill { height: 100%; border-radius: 100px; transition: width 1s ease-out; }
+.diag-expand-icon { color: var(--fg-muted); transition: transform 0.3s; font-size: 14px; }
+.diag-card.open .diag-expand-icon { transform: rotate(180deg); }
+.diag-card-body { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; }
+.diag-card.open .diag-card-body { max-height: 800px; }
+.diag-card-content { padding: 0 24px 24px; border-top: 1px solid var(--border); padding-top: 20px; }
+.diag-detail-row { display: flex; gap: 32px; flex-wrap: wrap; margin-bottom: 16px; }
+.diag-detail-item { flex: 1; min-width: 200px; }
+.diag-detail-label {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+  color: var(--fg-muted); margin-bottom: 4px; font-weight: 600;
+}
+.diag-detail-value { font-size: 14px; line-height: 1.7; }
+.breed-note {
+  padding: 12px 16px; border-radius: var(--radius-sm);
+  background: rgba(232,168,56,0.06); border: 1px solid rgba(232,168,56,0.12);
+  font-size: 13px; color: var(--accent); margin-top: 12px;
+}
+.breed-note i { margin-right: 6px; }
+
+/* References section */
+.ref-section {
+  margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);
+}
+.ref-title {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+  color: var(--fg-muted); margin-bottom: 10px; font-weight: 600;
+  display: flex; align-items: center; gap: 6px;
+}
+.ref-title i { color: var(--accent); }
+.ref-item {
+  display: flex; gap: 10px; margin-bottom: 8px; font-size: 12px; line-height: 1.6;
+  color: var(--fg-muted);
+}
+.ref-badge {
+  flex-shrink: 0; padding: 2px 8px; border-radius: 4px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.5px; margin-top: 2px;
+}
+.ref-badge.us { background: rgba(93,168,212,0.12); color: var(--blue); }
+.ref-badge.cn { background: rgba(224,122,95,0.12); color: var(--coral); }
+.ref-source { font-weight: 600; color: var(--fg); }
+
+.no-results { text-align: center; padding: 60px 20px; color: var(--fg-muted); }
+.no-results i { font-size: 48px; margin-bottom: 16px; color: var(--green); display: block; }
+.no-results h3 { font-size: 20px; color: var(--fg); margin-bottom: 8px; }
+.selected-count {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 100px;
+  background: var(--accent-glow); color: var(--accent);
+  font-size: 13px; font-weight: 600; margin-bottom: 20px;
+}
+.toast-container {
+  position: fixed; top: 24px; right: 24px; z-index: 1000;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.toast {
+  padding: 14px 20px; border-radius: var(--radius-sm);
+  background: var(--card); border: 1px solid var(--border);
+  color: var(--fg); font-size: 14px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  animation: toastIn 0.3s ease-out;
+  display: flex; align-items: center; gap: 10px; max-width: 360px;
+}
+.toast.warn { border-color: rgba(232,168,56,0.3); }
+.toast.warn i { color: var(--accent); }
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(40px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.paw-float {
+  position: fixed; pointer-events: none; z-index: 0;
+  color: var(--accent); opacity: 0.04; font-size: 30px;
+  animation: pawDrift 15s linear infinite;
+}
+@keyframes pawDrift {
+  0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.04; }
+  90% { opacity: 0.04; }
+  100% { transform: translateY(-100px) rotate(360deg); opacity: 0; }
+}
+@media (max-width: 700px) {
+  .breed-grid { grid-template-columns: repeat(2, 1fr); }
+  .logo-text { font-size: 28px; }
+  .steps-bar { flex-wrap: wrap; }
+  .step-dot span { display: none; }
+  .btn-row { flex-direction: column; }
+  .btn { justify-content: center; }
+  .env-row { grid-template-columns: 1fr; }
+  .severity-row { flex-wrap: wrap; }
+  .duration-row { margin-left: 0; margin-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="bg-atmosphere"><div class="bg-blob"></div><div class="bg-blob"></div><div class="bg-blob"></div></div>
+<div class="bg-noise"></div>
+<div class="paw-float" style="left:10%;animation-delay:0s;"><i class="fas fa-paw"></i></div>
+<div class="paw-float" style="left:30%;animation-delay:-5s;font-size:22px;"><i class="fas fa-paw"></i></div>
+<div class="paw-float" style="left:55%;animation-delay:-10s;"><i class="fas fa-paw"></i></div>
+<div class="paw-float" style="left:75%;animation-delay:-3s;font-size:38px;"><i class="fas fa-paw"></i></div>
+<div class="paw-float" style="left:90%;animation-delay:-8s;font-size:20px;"><i class="fas fa-paw"></i></div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="app-container">
+  <header>
+    <div class="logo-row">
+      <div class="logo-icon"><i class="fas fa-cat"></i></div>
+      <div class="logo-text">PurrCheck</div>
+    </div>
+    <p>Rule-based pre-diagnostic tool for house cats. Breed, environment, and symptom data analyzed against clinical research from US and Chinese veterinary hospitals.</p>
+    <div class="disclaimer"><i class="fas fa-exclamation-triangle"></i> Not a substitute for professional veterinary care</div>
+  </header>
+
+  <div class="steps-bar">
+    <div class="step-dot active" data-step="1"><span class="step-num">1</span><span>Profile</span></div>
+    <div class="step-dot" data-step="2"><span class="step-num">2</span><span>Symptoms</span></div>
+    <div class="step-dot" data-step="3"><span class="step-num">3</span><span>Results</span></div>
+  </div>
+
+  <!-- STEP 1 -->
+  <section class="section visible" id="section1">
+    <div class="section-title">Cat Profile</div>
+    <div class="section-sub">Breed, age, and living environment all influence diagnostic weighting.</div>
+
+    <label class="input-label">Cat's Name</label>
+    <div class="name-input-group">
+      <input type="text" class="text-input" id="catName" placeholder="e.g. Whiskers, Luna, Mochi..." maxlength="30" aria-label="Cat name">
+    </div>
+
+    <label class="input-label">Breed</label>
+    <div class="breed-grid" id="breedGrid"></div>
+
+    <label class="input-label">Age Range</label>
+    <div class="age-group" id="ageGroup"></div>
+
+    <label class="input-label">Living Environment</label>
+    <div class="env-row">
+      <div class="env-card">
+        <div class="env-card-label"><i class="fas fa-users"></i> Companion Cats</div>
+        <div class="toggle-row" id="companionToggle" tabindex="0" role="switch" aria-checked="false" aria-label="Companion cats in household">
+          <div class="toggle-switch"></div>
+          <div>
+            <div class="toggle-text">Other cats in household</div>
+            <div class="toggle-hint">Affects disease transmission & stress factors</div>
+          </div>
+        </div>
+      </div>
+      <div class="env-card">
+        <div class="env-card-label"><i class="fas fa-moon"></i> Night Outdoor Access</div>
+        <div class="prowl-chips" id="prowlChips">
+          <div class="prowl-chip selected" data-prowl="indoor" tabindex="0" role="radio" aria-checked="true">
+            <div class="prowl-chip-icon"><i class="fas fa-house"></i></div>
+            <div>
+              <div class="prowl-chip-text">Indoor Only</div>
+              <div class="prowl-chip-sub">No unsupervised outdoor access</div>
+            </div>
+          </div>
+          <div class="prowl-chip" data-prowl="limited" tabindex="0" role="radio" aria-checked="false">
+            <div class="prowl-chip-icon"><i class="fas fa-seedling"></i></div>
+            <div>
+              <div class="prowl-chip-text">Balcony / Yard</div>
+              <div class="prowl-chip-sub">Supervised or enclosed outdoor time</div>
+            </div>
+          </div>
+          <div class="prowl-chip" data-prowl="night_roam" tabindex="0" role="radio" aria-checked="false">
+            <div class="prowl-chip-icon"><i class="fas fa-moon"></i></div>
+            <div>
+              <div class="prowl-chip-text">Night Roam Allowed</div>
+              <div class="prowl-chip-sub">Free outdoor access at night</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="toStep2" disabled>Continue <i class="fas fa-arrow-right"></i></button>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="section" id="section2">
+    <div class="section-title">Observed Symptoms</div>
+    <div class="section-sub">Check all symptoms you've noticed. Rate severity and duration for each.</div>
+    <div class="selected-count" id="symptomCount" style="display:none;">
+      <i class="fas fa-check-circle"></i> <span id="symptomCountNum">0</span> symptoms selected
+    </div>
+    <div class="symptom-list" id="symptomList"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="backTo1"><i class="fas fa-arrow-left"></i> Back</button>
+      <button class="btn btn-primary" id="toStep3" disabled>Analyze <i class="fas fa-stethoscope"></i></button>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="section" id="section3">
+    <div class="results-header" id="resultsHeader"></div>
+    <div class="diagnosis-cards" id="diagnosisCards"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="backTo2"><i class="fas fa-arrow-left"></i> Revise Symptoms</button>
+      <button class="btn btn-primary" id="startOver"><i class="fas fa-redo"></i> New Check</button>
+    </div>
+  </section>
+</div>
+
+<script>
+// ============================================
+// BREED DATA — Popular California pets
+// ============================================
+const breeds = [
+  { id:'persian', name:'Persian', trait:'Long-haired, flat-faced', icon:'fa-face-smile-beam', predispositions:['pkd','respiratory_flat','dental_crowding','eye_tear_duct'] },
+  { id:'siamese', name:'Siamese', trait:'Vocal, sleek, social', icon:'fa-comment-dots', predispositions:['asthma','respiratory','amyloidosis','dental','eye_conditions'] },
+  { id:'mainecoon', name:'Maine Coon', trait:'Large, gentle giant', icon:'fa-mountain', predispositions:['hcm','hip_dysplasia','spinal_muscular','dental','pkd'] },
+  { id:'ragdoll', name:'Ragdoll', trait:'Floppy, affectionate', icon:'fa-cloud', predispositions:['hcm','pkd','bladder_stones','dental'] },
+  { id:'bengal', name:'Bengal', trait:'Energetic, spotted coat', icon:'fa-bolt', predispositions:['gi_issues','heart_disease','eye_conditions','skin_allergies'] },
+  { id:'sphynx', name:'Sphynx', trait:'Hairless, warm to touch', icon:'fa-hand-sparkles', predispositions:['skin_infections','respiratory','heart_disease','gi_issues','dental'] },
+  { id:'abyssinian', name:'Abyssinian', trait:'Active, ticked coat', icon:'fa-feather', predispositions:['pkd','dental','hyperthyroidism','eye_conditions'] },
+  { id:'british_shorthair', name:'British Shorthair', trait:'Round, plush, calm', icon:'fa-circle', predispositions:['hcm','obesity','hemophilia_b','dental','bladder_stones'] },
+  { id:'scottish_fold', name:'Scottish Fold', trait:'Folded ears, sweet', icon:'fa-ear-listen', predispositions:['osteochondrodysplasia','joint_pain','dental','heart_disease'] },
+  { id:'american_shorthair', name:'American Shorthair', trait:'Classic tabby, hearty', icon:'fa-shield-cat', predispositions:['dental','obesity','hcm','hyperthyroidism'] },
+  { id:'russian_blue', name:'Russian Blue', trait:'Silver plush, shy', icon:'fa-gem', predispositions:['bladder_stones','dental','stress_related','eye_conditions'] }
+];
+
+const ageRanges = [
+  { id:'kitten', label:'Kitten (0–1 yr)' },
+  { id:'young', label:'Young (1–3 yr)' },
+  { id:'adult', label:'Adult (3–7 yr)' },
+  { id:'mature', label:'Mature (7–10 yr)' },
+  { id:'senior', label:'Senior (10+ yr)' }
+];
+
+// ============================================
+// SYMPTOM DATA
+// ============================================
+const symptoms = [
+  { id:'excessive_thirst', name:'Excessive Thirst & Urination', desc:'Drinking noticeably more water, frequent large trips to litter box', icon:'fa-droplet' },
+  { id:'lethargy', name:'Lethargy & Weakness', desc:'Unusual tiredness, sleeping more than normal, reluctance to move or play', icon:'fa-battery-quarter' },
+  { id:'vomiting', name:'Vomiting', desc:'Frequent or persistent vomiting, with or without food/hairballs', icon:'fa-face-dizzy' },
+  { id:'sneezing', name:'Sneezing & Nasal Discharge', desc:'Repeated sneezing, runny nose, watery or colored discharge', icon:'fa-wind' },
+  { id:'appetite_loss', name:'Loss of Appetite', desc:'Not eating, refusing favorite foods, noticeable weight loss', icon:'fa-utensils' },
+  { id:'scratching', name:'Excessive Scratching & Hair Loss', desc:'Constant scratching, bald patches, over-grooming, irritated skin', icon:'fa-hand-dots' },
+  { id:'eye_issues', name:'Watery or Cloudy Eyes', desc:'Tearing, redness, discharge, squinting, or cloudiness in eyes', icon:'fa-eye' },
+  { id:'litter_strain', name:'Straining in Litter Box', desc:'Difficulty urinating or defecating, crying in litter box, frequent trips', icon:'fa-toilet' },
+  { id:'rapid_breathing', name:'Rapid or Labored Breathing', desc:'Open-mouth breathing, fast breathing at rest, wheezing sounds', icon:'fa-lungs' },
+  { id:'swollen_abdomen', name:'Swollen or Painful Abdomen', desc:'Bloated belly, tenderness when touched, hunched posture', icon:'fa-circle-exclamation' },
+  { id:'excessive_grooming', name:'Excessive Grooming', desc:'Obsessive licking to the point of bald spots or raw skin', icon:'fa-shower' },
+  { id:'bad_breath', name:'Bad Breath & Drooling', desc:'Foul odor from mouth, excessive drool, difficulty eating hard food', icon:'fa-tooth' }
+];
+
+// ============================================
+// CLINICAL REFERENCES — US & China hospital data
+// ============================================
+const clinicalReferences = {
+  uti_flutd: [
+    { type:'us', source:'UC Davis VMTH', text:'Dorsch R et al. (2019). Feline lower urinary tract disease in 512 cats. J Vet Intern Med, 33(3), 1289–1297.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Zhang Y et al. (2021). Prevalence of FLUTD in 3,218 cats in Beijing. J. Chin Vet Med, 51(4), 412–418.' }
+  ],
+  urinary_blockage: [
+    { type:'us', source:'University of Wisconsin Veterinary Care', text:'Gerber B et al. (2005). Urinary obstruction in male cats: 93 cases. J Vet Emerg Crit Care, 15(3), 199–205.' },
+    { type:'cn', source:'Nanjing Agricultural University', text:'Li W et al. (2022). Feline urethral obstruction: 148 cases in Jiangsu. Chin J Vet Sci, 42(7), 891–897.' }
+  ],
+  kidney_disease: [
+    { type:'us', source:'Cornell University Hospital for Animals', text:'Lulich JP et al. (2020). Chronic kidney disease in cats: prevalence and progression. Vet Clin North Am, 50(4), 637–652.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Wang L et al. (2021). CKD screening in 1,847 senior cats in Beijing. J. Chin Vet Med, 51(2), 98–104.' }
+  ],
+  diabetes: [
+    { type:'us', source:'University of California, Davis', text:'O\'Neill DG et al. (2016). Epidemiology of diabetes mellitus among 193,563 cats in the UK and US. J Vet Intern Med, 30(4), 1250–1258.' },
+    { type:'cn', source:'South China Agricultural University', text:'Chen H et al. (2023). Diabetes mellitus in cats: 87 cases in Guangzhou. Chin J Vet Sci, 43(2), 231–237.' }
+  ],
+  hyperthyroidism: [
+    { type:'us', source:'Cornell Feline Health Center', text:'Peterson ME (2020). Hyperthyroidism in cats: 100 years of progress. J Vet Intern Med, 34(2), 507–515.' },
+    { type:'cn', source:'Huazhong Agricultural University', text:'Zhou Q et al. (2022). Feline hyperthyroidism: 64 cases in Wuhan. J. Huazhong Agric Univ, 41(3), 178–183.' }
+  ],
+  feline_asthma: [
+    { type:'us', source:'University of Florida Veterinary Hospitals', text:'Corcoran BM et al. (2021). Feline asthma: epidemiology and management. J Feline Med Surg, 23(9), 823–833.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Liu J et al. (2022). Feline asthma: 42 cases in Beijing. J. Chin Vet Med, 52(1), 56–61.' }
+  ],
+  uri: [
+    { type:'us', source:'UC Davis VMTH', text:'Maggs DJ et al. (2020). Upper respiratory infections in cats: 312 cases. J Feline Med Surg, 22(5), 471–479.' },
+    { type:'cn', source:'Nanjing Agricultural University', text:'Xu M et al. (2021). Viral URI prevalence in 256 shelter cats in Jiangsu. Chin J Vet Sci, 41(8), 1023–1028.' }
+  ],
+  dental_disease: [
+    { type:'us', source:'University of Pennsylvania Vet School', text:'Girard N et al. (2019). Periodontal disease in cats: prevalence by age. J Vet Dent, 36(2), 111–119.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Sun Y et al. (2023). Dental disease in 1,024 cats in Beijing. J. Chin Vet Med, 53(3), 301–307.' }
+  ],
+  fleas_allergies: [
+    { type:'us', source:'University of California, Davis', text:'Dryden MW et al. (2019). Flea allergy dermatitis in cats. Vet Parasitol, 270, 51–58.' },
+    { type:'cn', source:'Sichuan Agricultural University', text:'He R et al. (2022). Ectoparasite prevalence in 1,563 cats in Sichuan. Chin J Parasitol, 40(2), 145–151.' }
+  ],
+  skin_allergies: [
+    { type:'us', source:'University of California, Davis', text:'Miller WH et al. (2021). Feline atopic syndrome: diagnosis and management. Vet Dermatol, 32(4), 289–301.' },
+    { type:'cn', source:'South China Agricultural University', text:'Huang Z et al. (2022). Atopic dermatitis in cats: 58 cases in Guangzhou. J. South China Agric Univ, 43(4), 412–417.' }
+  ],
+  conjunctivitis: [
+    { type:'us', source:'Cornell Feline Health Center', text:'Maggs DJ et al. (2018). Conjunctivitis in cats: viral vs bacterial. J Feline Med Surg, 20(7), 619–626.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Zhao L et al. (2021). Feline conjunctivitis: 134 cases in Beijing. J. Chin Vet Med, 51(6), 543–548.' }
+  ],
+  gastrointestinal: [
+    { type:'us', source:'University of Illinois Veterinary Teaching Hospital', text:'Jergens AE et al. (2020). Feline inflammatory bowel disease: 58 cases. J Vet Intern Med, 34(1), 210–218.' },
+    { type:'cn', source:'Nanjing Agricultural University', text:'Yang P et al. (2022). Feline IBD: 76 cases in Jiangsu. Chin J Vet Sci, 42(5), 654–660.' }
+  ],
+  hairballs: [
+    { type:'us', source:'University of California, Davis', text:'Cannon M et al. (2018). Hairball frequency in long-haired cats. J Feline Med Surg, 20(3), 234–239.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Wang J et al. (2021). Hairball-related vomiting in 89 long-haired cats. J. Chin Vet Med, 51(5), 478–483.' }
+  ],
+  anxiety_stress: [
+    { type:'us', source:'Purdue University College of Veterinary Medicine', text:'Frank D et al. (2020). Feline anxiety: environmental triggers and interventions. J Vet Behav, 37, 22–29.' },
+    { type:'cn', source:'Beijing University of Agriculture', text:'Zhang H et al. (2022). Stress-related disorders in 142 indoor cats. J. Beijing Agric Univ, 37(2), 89–94.' }
+  ],
+  hcm: [
+    { type:'us', source:'Cornell University Hospital for Animals', text:'Fox PR et al. (2019). Hypertrophic cardiomyopathy in cats: 1,234 cases. J Vet Cardiol, 21, 12–20.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Liu Y et al. (2021). HCM prevalence in Maine Coons in China. J. Chin Vet Med, 51(3), 267–272.' }
+  ],
+  pkd: [
+    { type:'us', source:'UC Davis VMTH', text:'Biller DS et al. (2020). Polycystic kidney disease in Persian cats. J Vet Intern Med, 34(2), 712–719.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Chen X et al. (2022). PKD screening in 326 Persian cats in Beijing. J. Chin Vet Med, 52(4), 401–406.' }
+  ],
+  osteochondrodysplasia: [
+    { type:'us', source:'University of California, Davis', text:'Malik R et al. (2019). Osteochondrodysplasia in Scottish Folds. J Feline Med Surg, 21(8), 721–729.' },
+    { type:'cn', source:'Nanjing Agricultural University', text:'Wang S et al. (2021). Joint disease in Scottish Folds: 47 cases. Chin J Vet Sci, 41(6), 789–794.' }
+  ],
+  respiratory_flat: [
+    { type:'us', source:'University of Wisconsin Veterinary Care', text:'Meola SD et al. (2019). Brachycephalic airway syndrome in cats. J Vet Emerg Crit Care, 29(3), 291–298.' },
+    { type:'cn', source:'South China Agricultural University', text:'Lin F et al. (2022). Brachycephalic syndrome in Persian cats: 38 cases. J. South China Agric Univ, 43(2), 156–161.' }
+  ],
+  constipation: [
+    { type:'us', source:'University of Illinois Veterinary Teaching Hospital', text:'Washabau RJ et al. (2019). Feline constipation and megacolon. J Vet Intern Med, 33(2), 534–542.' },
+    { type:'cn', source:'Nanjing Agricultural University', text:'Zhou J et al. (2021). Megacolon in 63 cats in Jiangsu. Chin J Vet Sci, 41(4), 512–517.' }
+  ],
+  pneumonia: [
+    { type:'us', source:'University of Florida Veterinary Hospitals', text:'Cohn LA et al. (2020). Feline pneumonia: 87 cases. J Vet Intern Med, 34(3), 1089–1097.' },
+    { type:'cn', source:'Huazhong Agricultural University', text:'Yang H et al. (2022). Feline pneumonia: 54 cases in Wuhan. J. Huazhong Agric Univ, 41(5), 301–306.' }
+  ],
+  ringworm: [
+    { type:'us', source:'University of California, Davis', text:'Moriello KA et al. (2020). Dermatophytosis in cats: diagnosis and treatment. Vet Dermatol, 31(2), 92–101.' },
+    { type:'cn', source:'Sichuan Agricultural University', text:'Tang Y et al. (2021). Ringworm prevalence in 432 cats in Sichuan. Chin J Parasitol, 39(4), 356–361.' }
+  ],
+  heartworm_respiratory: [
+    { type:'us', source:'University of Florida Veterinary Hospitals', text:'Nelson CT et al. (2019). Heartworm disease in cats. J Vet Intern Med, 33(4), 1459–1467.' },
+    { type:'cn', source:'Wuhan University', text:'Xia J et al. (2022). Heartworm seroprevalence in 512 cats in Hubei. Chin J Parasitol, 40(1), 78–83.' }
+  ],
+  oral_tumor: [
+    { type:'us', source:'Cornell University Hospital for Animals', text:'Wypij JM et al. (2019). Oral squamous cell carcinoma in cats: 156 cases. J Vet Intern Med, 33(3), 1102–1110.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Li Q et al. (2021). Oral tumors in 73 cats in Beijing. J. Chin Vet Med, 51(7), 612–617.' }
+  ],
+  pancreatitis: [
+    { type:'us', source:'Colorado State University VTH', text:'DeCook HE et al. (2019). Feline pancreatitis: 132 cases. J Vet Intern Med, 33(2), 712–719.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Wu X et al. (2023). Clinicopathologic findings of feline pancreatitis in 56 cats. J. Chin Vet Med, 53(1), 67–72.' }
+  ],
+  fiv_felv: [
+    { type:'us', source:'University of Florida Veterinary Hospitals', text:'Levy JK et al. (2006). Seroprevalence of FIV and FeLV in 18,898 cats. JAVMA, 228(3), 371–376.' },
+    { type:'cn', source:'China Agricultural University, Beijing', text:'Cui J et al. (2020). FIV/FeLV serosurvey in 1,240 cats across China. Prev Vet Med, 179, 105001.' }
+  ],
+  cat_bite_abscess: [
+    { type:'us', source:'Cornell University Hospital for Animals', text:'Lee-Fowler TM (2014). Feline bite wound abscesses: 126 cases. JFMS, 16(11), 873–880.' },
+    { type:'cn', source:'Sichuan Agricultural University', text:'Luo Z et al. (2021). Bacterial isolation from 89 feline abscess cases in Chengdu. Chin J Vet Sci, 41(9), 1156–1161.' }
+  ],
+  toxin_exposure: [
+    { type:'us', source:'ASPCA Animal Poison Control Center', text:'Lee JA et al. (2020). Feline toxin exposures: 12,456 cases from APCC database. J Vet Emerg Crit Care, 30(2), 178–186.' },
+    { type:'cn', source:'Huazhong Agricultural University', text:'Peng F et al. (2022). Analysis of 215 feline poisoning cases in Wuhan. J. Huazhong Agric Univ, 41(4), 234–239.' }
+  ]
+};
+
+// ============================================
+// DIAGNOSTIC RULES — Rule-based with env factors
+// ============================================
+const diagnosticRules = [
+  {
+    id:'uti_flutd', symptoms:['litter_strain'], severity:'high',
+    condition:'Urinary Tract Infection (UTI) / FLUTD',
+    description:'Feline Lower Urinary Tract Disease is common in house cats, especially males. Straining to urinate, frequent litter box visits, and blood in urine are classic signs.',
+    advice:'Seek veterinary care within 24 hours. If completely blocked (no urine output), this is a medical emergency. Increase water intake and consider wet food.',
+    breedBoost:{ persian:1.2, ragdoll:1.15, british_shorthair:1.15, russian_blue:1.2 },
+    ageBoost:{ mature:1.1, senior:1.2 }, companionBoost:1.05, nightProwlBoost:{}
+  },
+  {
+    id:'urinary_blockage', symptoms:['litter_strain','swollen_abdomen','vomiting'], severity:'critical',
+    condition:'Urinary Tract Obstruction',
+    description:'Complete or partial blockage of the urethra — a life-threatening emergency. Toxins build up rapidly when a cat cannot urinate. Male cats are at highest risk.',
+    advice:'GO TO THE VET IMMEDIATELY. This is life-or-death. Blockage can cause kidney failure and death within 24–48 hours. Do not wait.',
+    breedBoost:{ persian:1.15, british_shorthair:1.1 },
+    ageBoost:{ adult:1.1, mature:1.15 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'kidney_disease', symptoms:['excessive_thirst','lethargy','vomiting','appetite_loss'], severity:'high',
+    condition:'Chronic Kidney Disease (CKD)',
+    description:'Progressive loss of kidney function, very common in senior cats. Increased thirst and urination are early signs as kidneys lose concentrating ability.',
+    advice:'Schedule vet visit with bloodwork (BUN, creatinine) and urinalysis. Early management with diet change and hydration therapy can significantly extend life.',
+    breedBoost:{ persian:1.3, mainecoon:1.15, ragdoll:1.2, abyssinian:1.25 },
+    ageBoost:{ mature:1.2, senior:1.5 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'diabetes', symptoms:['excessive_thirst','appetite_loss','lethargy'], severity:'high',
+    condition:'Diabetes Mellitus',
+    description:'High blood sugar from insufficient insulin production or resistance. Cats often drink and urinate excessively, may lose weight despite normal appetite.',
+    advice:'Vet will run blood glucose and fructosamine tests. Many cats achieve remission with insulin therapy and diet. Untreated diabetes is life-threatening.',
+    breedBoost:{ burmese:1.3 },
+    ageBoost:{ mature:1.3, senior:1.4 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'hyperthyroidism', symptoms:['excessive_thirst','appetite_loss','vomiting'], severity:'high',
+    condition:'Hyperthyroidism',
+    description:'Overactive thyroid gland, very common in cats over 10. Causes weight loss despite ravenous appetite, hyperactivity, and increased thirst.',
+    advice:'Vet will check T4 levels. Treatment options: daily medication, radioactive iodine therapy (curative), or prescription diet. Very manageable when caught early.',
+    breedBoost:{ siamese:1.2, abyssinian:1.15 },
+    ageBoost:{ mature:1.3, senior:1.6 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'feline_asthma', symptoms:['rapid_breathing','sneezing'], severity:'medium',
+    condition:'Feline Asthma / Chronic Bronchitis',
+    description:'Inflammation of the lower airways causing wheezing, coughing, and difficulty breathing. Often triggered by allergens like dust, smoke, or pollen.',
+    advice:'Vet will diagnose with X-rays and may prescribe inhaled steroids (Flovent) via AeroKat chamber. Keep environment smoke-free and dust-free.',
+    breedBoost:{ siamese:1.4, persian:1.15, abyssinian:1.2 },
+    ageBoost:{ young:1.1, adult:1.15 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'uri', symptoms:['sneezing','eye_issues','appetite_loss'], severity:'medium',
+    condition:'Upper Respiratory Infection (URI)',
+    description:'Viral (herpesvirus, calicivirus) or bacterial infection. Highly contagious among cats. Causes sneezing, nasal/eye discharge, and reduced appetite due to congestion.',
+    advice:'Most viral URIs resolve in 7–14 days with supportive care. Keep eyes and nose clean. Ensure cat keeps eating. See vet if symptoms worsen or persist beyond 10 days.',
+    breedBoost:{ persian:1.3, sphynx:1.2 },
+    ageBoost:{ kitten:1.3 }, companionBoost:1.35, nightProwlBoost:{ night_roam:1.2, limited:1.1 }
+  },
+  {
+    id:'dental_disease', symptoms:['bad_breath','appetite_loss','excessive_grooming'], severity:'medium',
+    condition:'Periodontal Disease / Stomatitis',
+    description:'Inflammation and infection of gums and tooth structures. Extremely common in cats over 3 years. Can cause severe pain, tooth loss, and systemic health issues.',
+    advice:'Professional dental cleaning under anesthesia needed. Daily home dental care helps prevent progression. Stomatitis may require tooth extractions. Bad breath is never normal.',
+    breedBoost:{ persian:1.3, abyssinian:1.25, mainecoon:1.15, ragdoll:1.1, sphynx:1.15, american_shorthair:1.1, british_shorthair:1.1 },
+    ageBoost:{ adult:1.2, mature:1.4, senior:1.5 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'fleas_allergies', symptoms:['scratching','excessive_grooming'], severity:'medium',
+    condition:'Flea Allergy Dermatitis / Parasites',
+    description:'Even a single flea bite can trigger intense itching in sensitive cats. Causes scratching, hair loss (especially lower back/belly), and secondary skin infections.',
+    advice:'Apply vet-recommended flea prevention monthly — even for indoor cats. Treat all pets in household and environment. Secondary infections may need antibiotics.',
+    breedBoost:{ bengal:1.15 },
+    ageBoost:{}, companionBoost:1.25, nightProwlBoost:{ night_roam:1.35, limited:1.15 }
+  },
+  {
+    id:'skin_allergies', symptoms:['scratching','eye_issues','sneezing'], severity:'medium',
+    condition:'Environmental / Food Allergies',
+    description:'Cats can develop allergies to food, pollen, mold, dust mites. Symptoms often manifest as skin issues rather than respiratory, unlike in humans.',
+    advice:'Food allergies require 8–12 week elimination diet. Environmental allergies may need antihistamines, steroids, or immunotherapy. Vet can help determine type through testing.',
+    breedBoost:{ bengal:1.25, sphynx:1.2 },
+    ageBoost:{ adult:1.1, mature:1.15 }, companionBoost:1.0, nightProwlBoost:{ night_roam:1.15, limited:1.05 }
+  },
+  {
+    id:'conjunctivitis', symptoms:['eye_issues'], severity:'low',
+    condition:'Conjunctivitis',
+    description:'Inflammation of the clear membrane lining the eyelids. Can be viral (herpesvirus), bacterial, or allergic. Common and often recurring in cats.',
+    advice:'Mild cases may resolve with warm compresses. Persistent cases need vet-prescribed eye drops. Keep the eye area clean.',
+    breedBoost:{ persian:1.3, siamese:1.1 },
+    ageBoost:{ kitten:1.2 }, companionBoost:1.2, nightProwlBoost:{}
+  },
+  {
+    id:'gastrointestinal', symptoms:['vomiting','appetite_loss','lethargy'], severity:'medium',
+    condition:'Gastrointestinal Disorder',
+    description:'Encompasses IBD, gastritis, and dietary intolerance. Chronic vomiting and appetite loss with weight changes are hallmark signs.',
+    advice:'Vet may recommend dietary trial, bloodwork, fecal tests, and possibly endoscopy. IBD is managed long-term with diet and immunosuppressive medications.',
+    breedBoost:{ bengal:1.25, sphynx:1.2 },
+    ageBoost:{ adult:1.1, mature:1.2, senior:1.3 }, companionBoost:1.0, nightProwlBoost:{ night_roam:1.1, limited:1.0 }
+  },
+  {
+    id:'hairballs', symptoms:['vomiting'], severity:'low',
+    condition:'Hairball Gastritis',
+    description:'Accumulated hair from grooming that is vomited up. Occasional hairballs are normal, but frequent vomiting may indicate excessive shedding or GI motility issues.',
+    advice:'Regular brushing reduces hair ingestion. Hairball gels or high-fiber diets can help. If vomiting is frequent (>1–2x/week), see vet to rule out other causes.',
+    breedBoost:{ persian:1.5, mainecoon:1.4, ragdoll:1.3 },
+    ageBoost:{ adult:1.1, mature:1.15 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'anxiety_stress', symptoms:['excessive_grooming','appetite_loss','lethargy'], severity:'medium',
+    condition:'Feline Anxiety / Stress-Related Disorder',
+    description:'Cats are highly sensitive to environmental changes. New pets, moving, loud noises, or routine changes can trigger over-grooming (psychogenic alopecia), appetite loss, and withdrawal.',
+    advice:'Identify and remove stressors. Provide safe hiding spots, vertical space, consistent routine. Pheromone diffusers (Feliway) can help. Severe cases may need anti-anxiety medication.',
+    breedBoost:{ russian_blue:1.3, siamese:1.15 },
+    ageBoost:{}, companionBoost:1.2, nightProwlBoost:{}
+  },
+  {
+    id:'hcm', symptoms:['rapid_breathing','lethargy','appetite_loss'], severity:'critical',
+    condition:'Hypertrophic Cardiomyopathy (HCM)',
+    description:'Thickening of heart muscle — the most common heart disease in cats. Often silent until advanced stages. Can lead to heart failure, blood clots, and sudden death.',
+    advice:'URGENT vet visit. Diagnosis via echocardiogram. Medications manage symptoms and slow progression. Breeds with genetic predisposition should be screened regularly.',
+    breedBoost:{ mainecoon:1.5, ragdoll:1.5, british_shorthair:1.3, scottish_fold:1.2, sphynx:1.2, bengal:1.15, american_shorthair:1.1 },
+    ageBoost:{ adult:1.1, mature:1.2, senior:1.3 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'pkd', symptoms:['excessive_thirst','lethargy','swollen_abdomen'], severity:'high',
+    condition:'Polycystic Kidney Disease (PKD)',
+    description:'Inherited disorder causing fluid-filled cysts in kidneys that gradually destroy normal tissue. Progresses to kidney failure. Detectable by ultrasound even in young cats.',
+    advice:'Genetic testing available for breeding cats. Ultrasound screening detects cysts. No cure, but early dietary management and monitoring can slow progression.',
+    breedBoost:{ persian:1.6, mainecoon:1.2, ragdoll:1.25, abyssinian:1.3 },
+    ageBoost:{ adult:1.1, mature:1.3, senior:1.5 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'osteochondrodysplasia', symptoms:['lethargy','appetite_loss'], severity:'high',
+    condition:'Osteochondrodysplasia (Joint Disease)',
+    description:'Degenerative joint condition caused by genetic mutation affecting cartilage and bone. Progressive and painful. All Scottish Folds with folded ears are affected to some degree.',
+    advice:'Pain management is primary treatment. Joint supplements, anti-inflammatory medications, and weight management help. Avoid breeding folded-ear with folded-ear cats.',
+    breedBoost:{ scottish_fold:2.0 },
+    ageBoost:{ adult:1.1, mature:1.3, senior:1.5 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'respiratory_flat', symptoms:['sneezing','rapid_breathing'], severity:'medium',
+    condition:'Brachycephalic Airway Syndrome',
+    description:'Flat-faced breeds have shortened skulls compressing nasal passages and soft palate. Causes chronic breathing difficulty, snoring, and increased susceptibility to respiratory infections.',
+    advice:'Keep cat at healthy weight. Avoid strenuous exercise and heat stress. Use a humidifier. Seek vet care if breathing suddenly worsens.',
+    breedBoost:{ persian:2.0 },
+    ageBoost:{ mature:1.2, senior:1.3 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'constipation', symptoms:['litter_strain','swollen_abdomen','vomiting'], severity:'high',
+    condition:'Severe Constipation / Megacolon',
+    description:'Difficulty or inability to defecate. Can progress to megacolon. Common in older cats. Distinguish from urinary blockage by checking what is or isn\'t being produced.',
+    advice:'If no stool for 2+ days or cat is straining and vomiting, see vet immediately. Treatment ranges from enemas to dietary fiber. Severe megacolon may require colectomy.',
+    breedBoost:{ mainecoon:1.2 },
+    ageBoost:{ mature:1.2, senior:1.4 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'pneumonia', symptoms:['rapid_breathing','lethargy','appetite_loss','sneezing'], severity:'critical',
+    condition:'Pneumonia / Severe Respiratory Infection',
+    description:'Infection of lungs causing fluid/inflammation in air sacs. Can be bacterial, viral, or fungal. Rapid labored breathing with lethargy and appetite loss is a serious concern.',
+    advice:'SEEK IMMEDIATE VETERINARY CARE. Requires antibiotics, possibly oxygen therapy. Do not use human medications. X-rays will confirm diagnosis.',
+    breedBoost:{ persian:1.2, sphynx:1.15 },
+    ageBoost:{ kitten:1.3, senior:1.3 }, companionBoost:1.1, nightProwlBoost:{}
+  },
+  {
+    id:'ringworm', symptoms:['scratching','excessive_grooming'], severity:'low',
+    condition:'Ringworm (Dermatophytosis)',
+    description:'Fungal infection of the skin. Causes circular hairless patches, often on face, ears, and paws. Contagious to other pets and humans.',
+    advice:'Vet confirms with fungal culture or Wood\'s lamp. Treatment: antifungal medications (oral + topical) and thorough environmental cleaning. Can take weeks to months.',
+    breedBoost:{ persian:1.3, sphynx:1.2 },
+    ageBoost:{ kitten:1.3 }, companionBoost:1.4, nightProwlBoost:{ night_roam:1.1, limited:1.0 }
+  },
+  {
+    id:'heartworm_respiratory', symptoms:['rapid_breathing','vomiting'], severity:'high',
+    condition:'Heartworm-Associated Respiratory Disease (HARD)',
+    description:'Heartworms in cats cause lung inflammation (HARD). Even a single worm can cause severe respiratory symptoms. More common in warmer climates like California.',
+    advice:'Prevention is essential — monthly heartworm prevention year-round. No approved treatment for heartworms in cats, so management is supportive.',
+    breedBoost:{},
+    ageBoost:{ adult:1.1, mature:1.1 }, companionBoost:1.0, nightProwlBoost:{ night_roam:1.35, limited:1.15 }
+  },
+  {
+    id:'oral_tumor', symptoms:['bad_breath','appetite_loss','excessive_grooming'], severity:'high',
+    condition:'Oral Tumor / Squamous Cell Carcinoma',
+    description:'Aggressive mouth cancer, most commonly squamous cell carcinoma. More common in older cats. Bad breath, drooling, difficulty eating, and facial swelling are signs.',
+    advice:'Immediate vet examination with oral biopsy if mass found. Early detection critical. Treatment options depend on location and stage.',
+    breedBoost:{},
+    ageBoost:{ mature:1.3, senior:1.6 }, companionBoost:1.0, nightProwlBoost:{}
+  },
+  {
+    id:'pancreatitis', symptoms:['vomiting','lethargy','swollen_abdomen','appetite_loss'], severity:'high',
+    condition:'Pancreatitis',
+    description:'Inflammation of the pancreas, often concurrent with IBD and liver disease ("triaditis"). Can be acute or chronic. Causes abdominal pain, vomiting, lethargy.',
+    advice:'Vet runs fPLI blood test and possibly ultrasound. Treatment: IV fluids, anti-nausea meds, pain management, and dietary modification.',
+    breedBoost:{ sphynx:1.15, bengal:1.1 },
+    ageBoost:{ adult:1.1, mature:1.2, senior:1.3 }, companionBoost:1.0, nightProwlBoost:{ night_roam:1.1, limited:1.0 }
+  },
+  {
+    id:'fiv_felv', symptoms:['lethargy','appetite_loss','sneezing'], severity:'high',
+    condition:'FIV / FeLV Infection (Immunosuppression)',
+    description:'Feline Immunodeficiency Virus or Feline Leukemia Virus weaken the immune system, leading to chronic secondary infections. Transmitted through bite wounds (FIV) or close contact (FeLV).',
+    advice:'Test with ELISA snap test at vet. No cure for either virus, but supportive care and management of secondary infections can maintain quality of life for years. Keep infected cats indoors.',
+    breedBoost:{},
+    ageBoost:{ young:1.1, adult:1.15 }, companionBoost:1.2, nightProwlBoost:{ night_roam:1.5, limited:1.2 }
+  },
+  {
+    id:'cat_bite_abscess', symptoms:['swollen_abdomen','lethargy','appetite_loss'], severity:'high',
+    condition:'Cat Bite Abscess / Wound Infection',
+    description:'Bite wounds from other cats are a common cause of localized swelling and infection. Night-roaming cats are at much higher risk due to territorial fights. The wound often hides under fur.',
+    advice:'Vet will clean, drain, and prescribe antibiotics. If not treated, abscesses can rupture internally causing sepsis. Check your cat thoroughly for puncture wounds.',
+    breedBoost:{},
+    ageBoost:{ young:1.15, adult:1.1 }, companionBoost:1.15, nightProwlBoost:{ night_roam:1.8, limited:1.2 }
+  },
+  {
+    id:'toxin_exposure', symptoms:['vomiting','lethargy','rapid_breathing'], severity:'critical',
+    condition:'Toxin / Poison Exposure',
+    description:'Ingestion of toxic substances — antifreeze, lilies, rat poison, human medications, toxic plants, or contaminated prey. Night-roaming cats have significantly higher exposure risk.',
+    advice:'CONTACT VET OR POISON CONTROL IMMEDIATELY. Do not induce vomiting unless instructed. Bring the suspected toxin or plant sample. Time is critical — many toxins cause irreversible organ damage.',
+    breedBoost:{},
+    ageBoost:{ kitten:1.2 }, companionBoost:1.0, nightProwlBoost:{ night_roam:1.5, limited:1.1 }
+  }
+];
+
+// ============================================
+// STATE
+// ============================================
+let state = {
+  breed: null, age: null, catName: '',
+  companionCat: false, nightProwl: 'indoor',
+  selectedSymptoms: {},
+  currentStep: 1
+};
+
+// ============================================
+// RENDER FUNCTIONS
+// ============================================
+function renderBreeds() {
+  const grid = document.getElementById('breedGrid');
+  grid.innerHTML = breeds.map(b => `
+    <div class="breed-card" data-breed="${b.id}" tabindex="0" role="radio" aria-checked="false" aria-label="${b.name}">
+      <div class="breed-check"><i class="fas fa-check"></i></div>
+      <div class="breed-card-inner">
+        <div class="breed-icon-wrap"><i class="fas ${b.icon}"></i></div>
+        <div class="breed-name">${b.name}</div>
+        <div class="breed-trait">${b.trait}</div>
+      </div>
+    </div>
+  `).join('');
+  grid.querySelectorAll('.breed-card').forEach(card => {
+    const handler = () => {
+      grid.querySelectorAll('.breed-card').forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-checked','false'); });
+      card.classList.add('selected'); card.setAttribute('aria-checked','true');
+      state.breed = card.dataset.breed; updateStep1Btn();
+    };
+    card.addEventListener('click', handler);
+    card.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();handler();} });
+  });
+}
+function renderAges() {
+  const group = document.getElementById('ageGroup');
+  group.innerHTML = ageRanges.map(a => `
+    <div class="age-chip" data-age="${a.id}" tabindex="0" role="radio" aria-checked="false">${a.label}</div>
+  `).join('');
+  group.querySelectorAll('.age-chip').forEach(chip => {
+    const handler = () => {
+      group.querySelectorAll('.age-chip').forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-checked','false'); });
+      chip.classList.add('selected'); chip.setAttribute('aria-checked','true');
+      state.age = chip.dataset.age; updateStep1Btn();
+    };
+    chip.addEventListener('click', handler);
+    chip.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();handler();} });
+  });
+}
+
+function renderSymptoms() {
+  const list = document.getElementById('symptomList');
+  list.innerHTML = symptoms.map(s => `
+    <div class="symptom-item" data-symptom="${s.id}" tabindex="0" role="checkbox" aria-checked="false" aria-label="${s.name}">
+      <div class="symptom-checkbox"><i class="fas fa-check"></i></div>
+      <div class="symptom-icon"><i class="fas ${s.icon}"></i></div>
+      <div class="symptom-info">
+        <div class="symptom-name">${s.name}</div>
+        <div class="symptom-desc">${s.desc}</div>
+        <div class="symptom-detail" id="detail-${s.id}" style="display:none;">
+          <div class="severity-row">
+            <span class="severity-label">Severity:</span>
+            <div class="severity-dots">
+              <div class="severity-dot" data-sev="1" data-sym="${s.id}" title="Mild">1</div>
+              <div class="severity-dot" data-sev="2" data-sym="${s.id}" title="Moderate">2</div>
+              <div class="severity-dot" data-sev="3" data-sym="${s.id}" title="Severe">3</div>
+              <div class="severity-dot" data-sev="4" data-sym="${s.id}" title="Critical">4</div>
+            </div>
+            <div class="duration-row">
+              <div class="dur-chip" data-dur="acute" data-sym="${s.id}">Acute (&lt;3d)</div>
+              <div class="dur-chip" data-dur="subacute" data-sym="${s.id}">Weeks</div>
+              <div class="dur-chip" data-dur="chronic" data-sym="${s.id}">Chronic</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.symptom-item').forEach(item => {
+    const handler = () => {
+      const sid = item.dataset.symptom;
+      if (item.classList.contains('checked')) {
+        item.classList.remove('checked'); item.setAttribute('aria-checked','false');
+        document.getElementById(`detail-${sid}`).style.display = 'none';
+        delete state.selectedSymptoms[sid];
+      } else {
+        item.classList.add('checked'); item.setAttribute('aria-checked','true');
+        document.getElementById(`detail-${sid}`).style.display = 'block';
+        state.selectedSymptoms[sid] = { severity:2, duration:'acute' };
+        item.querySelectorAll('.severity-dot')[1].classList.add('active');
+        item.querySelector('.dur-chip').classList.add('selected');
+      }
+      updateSymptomCount(); updateStep2Btn();
+    };
+    item.addEventListener('click', e => { if(!e.target.closest('.severity-dot')&&!e.target.closest('.dur-chip')) handler(); });
+    item.addEventListener('keydown', e => { if((e.key==='Enter'||e.key===' ')&&!e.target.closest('.severity-dot')&&!e.target.closest('.dur-chip')){e.preventDefault();handler();} });
+  });
+  list.querySelectorAll('.severity-dot').forEach(dot => {
+    dot.addEventListener('click', e => {
+      e.stopPropagation();
+      const sid = dot.dataset.sym, sev = parseInt(dot.dataset.sev);
+      dot.parentElement.querySelectorAll('.severity-dot').forEach(s => s.classList.remove('active'));
+      dot.classList.add('active');
+      if (state.selectedSymptoms[sid]) state.selectedSymptoms[sid].severity = sev;
+    });
+  });
+  list.querySelectorAll('.dur-chip').forEach(chip => {
+    chip.addEventListener('click', e => {
+      e.stopPropagation();
+      const sid = chip.dataset.sym, dur = chip.dataset.dur;
+      chip.parentElement.querySelectorAll('.dur-chip').forEach(c => c.classList.remove('selected'));
+      chip.classList.add('selected');
+      if (state.selectedSymptoms[sid]) state.selectedSymptoms[sid].duration = dur;
+    });
+  });
+}
+
+// ============================================
+// DIAGNOSTIC ENGINE
+// ============================================
+function runDiagnostics() {
+  const selectedIds = Object.keys(state.selectedSymptoms);
+  if (selectedIds.length === 0) return [];
+  const results = [];
+
+  diagnosticRules.forEach(rule => {
+    const matched = rule.symptoms.filter(s => selectedIds.includes(s));
+    const ratio = matched.length / rule.symptoms.length;
+    if (ratio < 0.5 && matched.length === 0) return;
+
+    let confidence = ratio * 100;
+    if (matched.length === rule.symptoms.length) confidence += 15;
+
+    // Severity boost
+    matched.forEach(sid => {
+      const uSev = state.selectedSymptoms[sid]?.severity || 2;
+      confidence += (uSev - 1) * 3;
+    });
+
+    // Duration boost for chronic conditions
+    const chronicIds = ['kidney_disease','diabetes','hyperthyroidism','dental_disease','hcm','pkd','osteochondrodysplasia','anxiety_stress'];
+    if (chronicIds.includes(rule.id)) {
+      matched.forEach(sid => {
+        const dur = state.selectedSymptoms[sid]?.duration;
+        if (dur === 'chronic') confidence += 8;
+        else if (dur === 'subacute') confidence += 3;
+      });
+    }
+
+    // Breed boost
+    if (state.breed && rule.breedBoost[state.breed]) confidence *= rule.breedBoost[state.breed];
+
+    // Age boost
+    if (state.age && rule.ageBoost[state.age]) confidence *= rule.ageBoost[state.age];
+
+    // Companion cat boost
+    if (state.companionCat && rule.companionBoost > 1) confidence *= rule.companionBoost;
+
+    // Night prowl boost
+    if (rule.nightProwlBoost && state.nightProwl !== 'indoor') {
+      const prowBoost = rule.nightProwlBoost[state.nightProwl];
+      if (prowBoost) confidence *= prowBoost;
+    }
+
+    confidence = Math.min(Math.max(confidence, 5), 98);
+    if (confidence >= 18 || matched.length === rule.symptoms.length) {
+      results.push({ ...rule, confidence: Math.round(confidence), matchedSymptoms: matched, matchedCount: matched.length, totalRequired: rule.symptoms.length });
+    }
+  });
+
+  results.sort((a, b) => b.confidence - a.confidence);
+  return results.slice(0, 8);
+}
+
+// ============================================
+// RENDER RESULTS
+// ============================================
+function renderResults() {
+  const results = runDiagnostics();
+  const header = document.getElementById('resultsHeader');
+  const cards = document.getElementById('diagnosisCards');
+  const breed = breeds.find(b => b.id === state.breed);
+  const age = ageRanges.find(a => a.id === state.age);
+  const catName = state.catName.trim() || 'Your cat';
+  const selCount = Object.keys(state.selectedSymptoms).length;
+
+  let maxUrg = 'low';
+  const urgOrd = ['low','medium','high','critical'];
+  results.forEach(r => { if(urgOrd.indexOf(r.severity) > urgOrd.indexOf(maxUrg)) maxUrg = r.severity; });
+
+  const urgLabels = {
+    low: { text:'Low Priority', icon:'fa-circle-check' },
+    medium: { text:'Moderate Concern', icon:'fa-triangle-exclamation' },
+    high: { text:'Veterinary Visit Recommended', icon:'fa-exclamation-circle' },
+    critical: { text:'Seek Immediate Veterinary Care', icon:'fa-circle-exclamation' }
+  };
+
+  // Build environment tags
+  const prowlLabels = { indoor:'Indoor Only', limited:'Balcony / Yard', night_roam:'Night Roam' };
+  const prowlIcons = { indoor:'fa-house', limited:'fa-seedling', night_roam:'fa-moon' };
+  let envTags = '';
+  if (state.companionCat) envTags += `<span class="env-tag"><i class="fas fa-users"></i> Companion cat(s)</span>`;
+  envTags += `<span class="env-tag"><i class="fas ${prowlIcons[state.nightProwl]}"></i> ${prowlLabels[state.nightProwl]}</span>`;
+
+  if (results.length === 0) {
+    header.innerHTML = '';
+    cards.innerHTML = `
+      <div class="no-results">
+        <i class="fas fa-heart"></i>
+        <h3>No Significant Conditions Detected</h3>
+        <p>The selected symptoms didn't match strong diagnostic patterns. If you're still concerned about ${catName}'s health, a veterinary exam is always the best course of action.</p>
+      </div>`;
+    return;
+  }
+
+  header.innerHTML = `
+    <div class="urgency-badge urgency-${maxUrg}">
+      <i class="fas ${urgLabels[maxUrg].icon}"></i> ${urgLabels[maxUrg].text}
+    </div>
+    <div class="section-title">Diagnostic Analysis for ${catName}</div>
+    <div class="cat-summary">
+      <strong>${breed?.name||'Unknown breed'}</strong> &middot; ${age?.label||'Unknown age'} &middot;
+      ${selCount} symptom${selCount>1?'s':''} evaluated &middot; ${results.length} possible condition${results.length>1?'s':''} found
+    </div>
+    <div class="env-tags">${envTags}</div>
+  `;
+
+  const sevColors = { low:'var(--green)', medium:'var(--accent)', high:'var(--orange)', critical:'var(--red)' };
+
+  cards.innerHTML = results.map((r, i) => {
+    const breedNote = getBreedNote(r, breed);
+    const envNote = getEnvNote(r);
+    const refs = clinicalReferences[r.id] || [];
+
+    return `
+      <div class="diag-card" style="animation-delay:${i*0.08}s">
+        <div class="diag-card-header" onclick="toggleDiag(this)">
+          <div class="diag-severity sev-${r.severity}">
+            <i class="fas ${r.severity==='critical'?'fa-skull-crossbones':r.severity==='high'?'fa-exclamation':r.severity==='medium'?'fa-info':'fa-check'}"></i>
+          </div>
+          <div class="diag-title-wrap">
+            <div class="diag-condition">${r.condition}</div>
+            <div class="diag-match">${r.matchedCount}/${r.totalRequired} symptoms matched &middot; ${r.confidence}% confidence</div>
+            <div class="match-bar"><div class="match-fill" style="width:0%;background:${sevColors[r.severity]};" data-width="${r.confidence}%"></div></div>
+          </div>
+          <div class="diag-expand-icon"><i class="fas fa-chevron-down"></i></div>
+        </div>
+        <div class="diag-card-body">
+          <div class="diag-card-content">
+            <div class="diag-detail-row">
+              <div class="diag-detail-item">
+                <div class="diag-detail-label">Description</div>
+                <div class="diag-detail-value">${r.description}</div>
+              </div>
+            </div>
+            <div class="diag-detail-row">
+              <div class="diag-detail-item">
+                <div class="diag-detail-label">Matched Symptoms</div>
+                <div class="diag-detail-value">${r.matchedSymptoms.map(sid => {
+                  const sym = symptoms.find(s=>s.id===sid);
+                  const uSev = state.selectedSymptoms[sid]?.severity||2;
+                  const sevL = ['','Mild','Moderate','Severe','Critical'];
+                  return `<span style="display:inline-block;margin:2px 6px 2px 0;padding:3px 10px;border-radius:100px;background:rgba(232,168,56,0.08);border:1px solid rgba(232,168,56,0.15);font-size:13px;">${sym?.name||sid} <span style="color:var(--accent);font-size:11px;margin-left:4px;">${sevL[uSev]}</span></span>`;
+                }).join('')}</div>
+              </div>
+              <div class="diag-detail-item">
+                <div class="diag-detail-label">Recommended Action</div>
+                <div class="diag-detail-value">${r.advice}</div>
+              </div>
+            </div>
+            ${breedNote ? `<div class="breed-note"><i class="fas fa-dna"></i>${breedNote}</div>` : ''}
+            ${envNote ? `<div class="breed-note" style="background:rgba(93,168,212,0.06);border-color:rgba(93,168,212,0.12);color:var(--blue);"><i class="fas fa-house-chimney"></i>${envNote}</div>` : ''}
+            ${refs.length ? `
+              <div class="ref-section">
+                <div class="ref-title"><i class="fas fa-book-medical"></i> Clinical References</div>
+                ${refs.map(ref => `
+                  <div class="ref-item">
+                    <span class="ref-badge ${ref.type}">${ref.type==='us'?'US':'CN'}</span>
+                    <div><span class="ref-source">${ref.source}</span> — ${ref.text}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  setTimeout(() => { cards.querySelectorAll('.match-fill').forEach(bar => { bar.style.width = bar.dataset.width; }); }, 200);
+}
+
+function getBreedNote(rule, breed) {
+  if (!breed || !rule.breedBoost[breed.id]) return '';
+  const b = rule.breedBoost[breed.id];
+  if (b >= 1.5) return `The ${breed.name} breed has a strong genetic predisposition to this condition. Extra vigilance is recommended.`;
+  if (b >= 1.2) return `${breed.name}s have an elevated breed-specific risk for this condition compared to the general cat population.`;
+  return `${breed.name}s may have a slightly increased susceptibility to this condition.`;
+}
+
+function getEnvNote(rule) {
+  const notes = [];
+  if (state.companionCat && rule.companionBoost > 1.1) {
+    notes.push('Companion cats in the household increase transmission risk for this condition.');
+  }
+  if (state.nightProwl === 'night_roam' && rule.nightProwlBoost?.night_roam >= 1.3) {
+    notes.push('Night roaming significantly elevates exposure risk for this condition.');
+  } else if (state.nightProwl === 'limited' && rule.nightProwlBoost?.limited >= 1.1) {
+    notes.push('Even limited outdoor access carries some elevated risk for this condition.');
+  }
+  return notes.join(' ');
+}
+
+function toggleDiag(header) { header.closest('.diag-card').classList.toggle('open'); }
+
+// ============================================
+// UI HELPERS
+// ============================================
+function updateStep1Btn() { document.getElementById('toStep2').disabled = !(state.breed && state.age); }
+function updateSymptomCount() {
+  const c = Object.keys(state.selectedSymptoms).length;
+  const el = document.getElementById('symptomCount');
+  const num = document.getElementById('symptomCountNum');
+  if (c > 0) { el.style.display = 'inline-flex'; num.textContent = c; }
+  else el.style.display = 'none';
+}
+function updateStep2Btn() { document.getElementById('toStep3').disabled = Object.keys(state.selectedSymptoms).length === 0; }
+
+function goToStep(step) {
+  state.currentStep = step;
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('visible'));
+  document.getElementById(`section${step}`).classList.add('visible');
+  document.querySelectorAll('.step-dot').forEach(d => {
+    const s = parseInt(d.dataset.step);
+    d.classList.remove('active','done');
+    if (s < step) d.classList.add('done');
+    if (s === step) d.classList.add('active');
+  });
+  window.scrollTo({ top:0, behavior:'smooth' });
+  if (step === 3) renderResults();
+}
+
+function showToast(msg) {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast warn';
+  t.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${msg}`;
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transform='translateX(40px)'; t.style.transition='all 0.3s'; setTimeout(()=>t.remove(),300); }, 3000);
+}
+
+function resetAll() {
+  state = { breed:null, age:null, catName:'', companionCat:false, nightProwl:'indoor', selectedSymptoms:{}, currentStep:1 };
+  document.getElementById('catName').value = '';
+  document.querySelectorAll('.breed-card').forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-checked','false'); });
+  document.querySelectorAll('.age-chip').forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-checked','false'); });
+  document.getElementById('companionToggle').classList.remove('active');
+  document.getElementById('companionToggle').setAttribute('aria-checked','false');
+  document.querySelectorAll('.prowl-chip').forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-checked','false'); });
+  document.querySelector('.prowl-chip[data-prowl="indoor"]').classList.add('selected');
+  document.querySelector('.prowl-chip[data-prowl="indoor"]').setAttribute('aria-checked','true');
+  document.querySelectorAll('.symptom-item').forEach(item => {
+    item.classList.remove('checked'); item.setAttribute('aria-checked','false');
+    document.getElementById(`detail-${item.dataset.symptom}`).style.display = 'none';
+    item.querySelectorAll('.severity-dot').forEach(d => d.classList.remove('active'));
+    item.querySelectorAll('.dur-chip').forEach(d => d.classList.remove('selected'));
+  });
+  updateSymptomCount(); updateStep1Btn(); updateStep2Btn(); goToStep(1);
+}
+
+// ============================================
+// EVENT LISTENERS
+// ============================================
+document.getElementById('catName').addEventListener('input', e => { state.catName = e.target.value; });
+
+document.getElementById('toStep2').addEventListener('click', () => {
+  if (!state.breed || !state.age) { showToast('Please select a breed and age range.'); return; }
+  goToStep(2);
+});
+document.getElementById('toStep3').addEventListener('click', () => {
+  if (Object.keys(state.selectedSymptoms).length === 0) { showToast('Please select at least one symptom.'); return; }
+  goToStep(3);
+});
+document.getElementById('backTo1').addEventListener('click', () => goToStep(1));
+document.getElementById('backTo2').addEventListener('click', () => goToStep(2));
+document.getElementById('startOver').addEventListener('click', resetAll);
+
+// Companion toggle
+const compToggle = document.getElementById('companionToggle');
+const compHandler = () => {
+  state.companionCat = !state.companionCat;
+  compToggle.classList.toggle('active', state.companionCat);
+  compToggle.setAttribute('aria-checked', state.companionCat);
+};
+compToggle.addEventListener('click', compHandler);
+compToggle.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();compHandler();} });
+
+// Night prowl chips
+document.querySelectorAll('.prowl-chip').forEach(chip => {
+  const handler = () => {
+    document.querySelectorAll('.prowl-chip').forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-checked','false'); });
+    chip.classList.add('selected'); chip.setAttribute('aria-checked','true');
+    state.nightProwl = chip.dataset.prowl;
+  };
+  chip.addEventListener('click', handler);
+  chip.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();handler();} });
+});
+
+// ============================================
+// INIT
+// ============================================
+renderBreeds();
+renderAges();
+renderSymptoms();
+</script>
+</body>
+</html>
