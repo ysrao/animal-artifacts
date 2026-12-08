@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PawCheck — Interactive Canine Diagnostic & Treatment Tool</title>
+<style>
+  :root {
+    --bg: #f5f1ea;
+    --surface: #ffffff;
+    --ink: #2b3a2e;
+    --ink-soft: #5a6b5d;
+    --line: #e2dccf;
+    --accent: #4a7c59;
+    --accent-soft: #d8e6d3;
+    --accent-deep: #2f5a3c;
+    --warn: #c8553d;
+    --warn-soft: #f7e1dc;
+    --caution: #d49c2a;
+    --caution-soft: #fbf2d6;
+    --wa: #25d366;
+    --wa-deep: #128c7e;
+    --ok: #4a7c59;
+    --shadow: 0 4px 24px rgba(43, 58, 46, 0.08);
+    --radius: 14px;
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --serif: 'Lora', Georgia, serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 32px 24px 80px;
+  }
+
+  header.brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  .logo {
+    width: 52px;
+    height: 52px;
+    background: var(--accent);
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 28px;
+    box-shadow: var(--shadow);
+  }
+
+  .brand h1 {
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .brand p {
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-top: 2px;
+  }
+
+  /* Progress */
+  .progress-wrap { margin-bottom: 28px; }
+
+  .progress-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  .progress-meta .step-name { color: var(--ink); font-weight: 600; }
+
+  .progress-bar {
+    height: 6px;
+    background: var(--line);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.5s cubic-bezier(.4, 0, .2, 1);
+    border-radius: 999px;
+  }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 32px;
+    box-shadow: var(--shadow);
+    animation: slideIn 0.4s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .step h2 {
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    letter-spacing: -0.01em;
+  }
+
+  .step .lede {
+    color: var(--ink-soft);
+    font-size: 14px;
+    margin-bottom: 24px;
+  }
+
+  /* Shared case banner */
+  .shared-banner {
+    background: linear-gradient(135deg, #e8f0fb 0%, #f0f6e8 100%);
+    border: 1.5px solid #b8d0e6;
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 22px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    font-size: 14px;
+    color: #1f3a5f;
+  }
+  .shared-banner .icon { font-size: 24px; flex-shrink: 0; }
+  .shared-banner strong { color: #0f2540; }
+  .shared-banner a {
+    color: var(--accent-deep);
+    text-decoration: underline;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Breed grid */
+  .breed-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .breed-btn {
+    background: #fff;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: var(--font);
+    color: var(--ink);
+  }
+  .breed-btn:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .breed-btn.selected { border-color: var(--accent); background: var(--accent-soft); }
+  .breed-btn .icon { font-size: 22px; display: block; margin-bottom: 6px; }
+  .breed-btn .name { font-weight: 600; font-size: 14px; }
+  .breed-btn .sub { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+
+  /* Form inputs */
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+
+  .field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--ink);
+  }
+
+  .field select, .field input[type="number"], .field textarea {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    font-family: var(--font);
+    font-size: 15px;
+    color: var(--ink);
+    transition: border-color 0.2s;
+  }
+  .field textarea { min-height: 140px; resize: vertical; line-height: 1.5; font-size: 14px; }
+  .field select:focus, .field input:focus, .field textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  /* Symptom groups */
+  .symptom-group { margin-bottom: 22px; }
+
+  .symptom-group h3 {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .symptom-group h3 .cat-icon { font-size: 18px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: #fff;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--ink);
+    user-select: none;
+  }
+  .chip:hover { border-color: var(--accent); }
+  .chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip.selected .chip-check { display: inline; }
+  .chip-check { display: none; font-size: 12px; }
+
+  /* Severity radios */
+  .severity-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+  .sev-btn {
+    background: #fff;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 8px;
+    cursor: pointer;
+    text-align: center;
+    font-family: var(--font);
+    transition: all 0.15s;
+  }
+  .sev-btn.selected { border-color: var(--accent); background: var(--accent-soft); }
+  .sev-btn .emoji { font-size: 22px; display: block; margin-bottom: 4px; }
+  .sev-btn .label { font-size: 12px; font-weight: 600; }
+
+  /* Duration */
+  .duration-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+
+  .dur-btn {
+    background: #fff;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    cursor: pointer;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .dur-btn.selected { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* Nav buttons */
+  .nav {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 28px;
+    gap: 12px;
+  }
+
+  .btn {
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #3d6749; transform: translateY(-1px); }
+  .btn-primary:disabled { background: #b0bdb2; cursor: not-allowed; transform: none; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink-soft);
+    border: 1.5px solid var(--line);
+  }
+  .btn-ghost:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-soft); }
+  .btn-ghost:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-wa {
+    background: var(--wa);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(37, 211, 102, 0.3);
+  }
+  .btn-wa:hover { background: var(--wa-deep); transform: translateY(-1px); }
+
+  .btn-copy {
+    background: #fff;
+    color: var(--ink);
+    border: 1.5px solid var(--line);
+  }
+  .btn-copy:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Results */
+  .results-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .results-header .patient { font-size: 13px; color: var(--ink-soft); }
+  .results-header .patient strong { color: var(--ink); }
+  .results-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .alert {
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    font-size: 14px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .alert-icon { font-size: 22px; flex-shrink: 0; }
+  .alert.emergency { background: var(--warn-soft); border: 1.5px solid var(--warn); color: #7a2e1f; }
+  .alert.caution { background: var(--caution-soft); border: 1.5px solid var(--caution); color: #6b4f0d; }
+  .alert strong { display: block; margin-bottom: 4px; font-size: 15px; }
+
+  .notes-display {
+    background: #fbf8f1;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 22px;
+    font-size: 13.5px;
+    color: var(--ink);
+    white-space: pre-wrap;
+    line-height: 1.6;
+  }
+  .notes-display .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-soft);
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: block;
+  }
+  .notes-display .tag-row { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .notes-display .mini-tag {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-deep);
+    font-weight: 600;
+  }
+
+  .dx-list { display: flex; flex-direction: column; gap: 14px; }
+
+  .dx-card {
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    background: #fdfcf9;
+    transition: all 0.2s;
+  }
+  .dx-card.top { border-color: var(--accent); background: var(--accent-soft); }
+
+  .dx-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .dx-title { font-family: var(--serif); font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+  .dx-rank { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+  .dx-card.top .dx-rank { color: var(--ink); }
+
+  .dx-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tag {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(74, 124, 89, 0.12);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .tag.warn { background: rgba(200, 85, 61, 0.15); color: var(--warn); }
+  .tag.caution { background: rgba(212, 156, 42, 0.18); color: #a37b1a; }
+  .tag.gray { background: rgba(0, 0, 0, 0.06); color: var(--ink-soft); }
+
+  .dx-summary { font-size: 14px; color: var(--ink-soft); margin-bottom: 14px; }
+
+  .dx-section { margin-top: 14px; }
+  .dx-section h4 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-soft);
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+  .dx-section ul { list-style: none; padding: 0; }
+  .dx-section li {
+    padding: 6px 0 6px 22px;
+    position: relative;
+    font-size: 14px;
+  }
+  .dx-section li::before {
+    content: "•";
+    color: var(--accent);
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    font-weight: 700;
+  }
+
+  .homecare {
+    background: #fff;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .homecare strong { color: var(--ink); }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--ink-soft); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+
+  .disclaimer {
+    margin-top: 28px;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.03);
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+
+  .summary-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .summary-chip {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--ink-soft);
+  }
+
+  /* Share modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+    animation: fadeIn 0.2s;
+  }
+  .modal-backdrop.open { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal {
+    background: #fff;
+    border-radius: 16px;
+    padding: 28px;
+    max-width: 480px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    animation: popIn 0.25s ease;
+  }
+  @keyframes popIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+  .modal h3 {
+    font-family: var(--serif);
+    font-size: 20px;
+    margin-bottom: 6px;
+  }
+  .modal p { font-size: 14px; color: var(--ink-soft); margin-bottom: 18px; }
+
+  .share-link-box {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: 'SF Mono', Menlo, monospace;
+    font-size: 12px;
+    color: var(--ink);
+    word-break: break-all;
+    margin-bottom: 14px;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink);
+    color: #fff;
+    padding: 12px 22px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    transition: all 0.3s ease;
+    z-index: 200;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 600px) {
+    .app { padding: 20px 14px 60px; }
+    .card { padding: 22px 18px; }
+    .field-row { grid-template-columns: 1fr; }
+    .severity-row { grid-template-columns: repeat(2, 1fr); }
+    .breed-grid { grid-template-columns: repeat(2, 1fr); }
+    .step h2 { font-size: 20px; }
+    .results-header { flex-direction: column; align-items: stretch; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="brand">
+    <div class="logo">🐾</div>
+    <div>
+      <h1>PawCheck</h1>
+      <p>Interactive canine diagnostic & treatment advisor</p>
+    </div>
+  </header>
+
+  <div class="progress-wrap">
+    <div class="progress-meta">
+      <span><span id="stepNum">1</span> of 6 — <span class="step-name" id="stepName">Patient profile</span></span>
+      <span id="progressPct">17%</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <div class="card" id="card"></div>
+
+  <div class="disclaimer">
+    ⚠️ <strong>Educational tool only.</strong> PawCheck helps frame observations and prepare for a vet visit. Not a substitute for clinical examination or professional veterinary advice. When in doubt, contact your veterinarian or an emergency clinic immediately.
+  </div>
+</div>
+
+<!-- Share Modal -->
+<div class="modal-backdrop" id="shareModal">
+  <div class="modal">
+    <h3>Share via WhatsApp 📨</h3>
+    <p>The full diagnostic report is encoded in the link below. When a colleague opens it, they'll see your exact findings — no setup needed.</p>
+    <div class="share-link-box" id="shareLinkBox"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="closeModalBtn">Cancel</button>
+      <button class="btn btn-copy" id="copyLinkBtn">📋 Copy link</button>
+      <button class="btn btn-wa" id="openWaBtn">💬 Open WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   DATA: Breeds with predispositions
+   ============================================================ */
+const BREEDS = [
+  { id: "lab", name: "Labrador Retriever", icon: "🦮", group: "Sporting", predisposed: ["hip_dysplasia", "elbow_dysplasia", "obesity", "ear_infection", "exercise_collapse", "allergic_dermatitis"] },
+  { id: "gsd", name: "German Shepherd", icon: "🐕‍🦺", group: "Herding", predisposed: ["hip_dysplasia", "elbow_dysplasia", "bloat", "dm", "allergic_dermatitis", "epi"] },
+  { id: "golden", name: "Golden Retriever", icon: "🌟", group: "Sporting", predisposed: ["hip_dysplasia", "lymphoma", "heart_mvd", "allergic_dermatitis", "hypothyroid"] },
+  { id: "frenchie", name: "French Bulldog", icon: "🥖", group: "Non-sporting", predisposed: ["boas", "skin_fold_dermatitis", "ivdd", "eye_ulcer", "cherry_eye", "allergic_dermatitis"] },
+  { id: "bulldog", name: "English Bulldog", icon: "🏋️", group: "Non-sporting", predisposed: ["boas", "skin_fold_dermatitis", "cherry_eye", "hip_dysplasia", "heat_stroke"] },
+  { id: "poodle", name: "Poodle", icon: "✂️", group: "Sporting / Toy", predisposed: ["addisons", "patellar_luxation", "dental", "bloat", "hypothyroid"] },
+  { id: "beagle", name: "Beagle", icon: "🔔", group: "Hound", predisposed: ["ear_infection", "ivdd", "obesity", "epilepsy", "hypothyroid"] },
+  { id: "rottweiler", name: "Rottweiler", icon: "🛡️", group: "Working", predisposed: ["hip_dysplasia", "elbow_dysplasia", "osteosarcoma", "heart_dcm", "bloat"] },
+  { id: "yorkie", name: "Yorkshire Terrier", icon: "👑", group: "Toy", predisposed: ["dental", "patellar_luxation", "tracheal_collapse", "hypoglycemia", "portosystemic_shunt"] },
+  { id: "boxer", name: "Boxer", icon: "🥊", group: "Working", predisposed: ["heart_aicm", "mast_cell", "boas", "allergic_dermatitis", "hip_dysplasia"] },
+  { id: "dachshund", name: "Dachshund", icon: "🌭", group: "Hound", predisposed: ["ivdd", "obesity", "dental", "patellar_luxation", "eye_dry"] },
+  { id: "husky", name: "Siberian Husky", icon: "❄️", group: "Working", predisposed: ["eye_cataract", "eye_pra", "hypothyroid", "hip_dysplasia", "zinc_deficiency"] },
+  { id: "border_collie", name: "Border Collie", icon: "🐑", group: "Herding", predisposed: ["cea", "epilepsy", "hip_dysplasia", "eye_collie_eye", "tns"] },
+  { id: "cavalier", name: "Cavalier K. Charles", icon: "🎀", group: "Toy", predisposed: ["heart_mvd", "syringomyelia", "hip_dysplasia", "eye_dry", "patellar_luxation"] },
+];
+
+/* ============================================================
+   DATA: Symptom groups
+   ============================================================ */
+const SYMPTOM_GROUPS = [
+  { id: "gi", icon: "🍽️", name: "Digestive", symptoms: [
+    { id: "vomiting", label: "Vomiting" },
+    { id: "diarrhea", label: "Diarrhea" },
+    { id: "no_appetite", label: "Not eating" },
+    { id: "weight_loss", label: "Weight loss" },
+    { id: "weight_gain", label: "Weight gain" },
+    { id: "bloated_abdomen", label: "Bloated/swollen belly" },
+    { id: "drooling", label: "Excess drooling" },
+  ]},
+  { id: "resp", icon: "🌬️", name: "Respiratory", symptoms: [
+    { id: "cough", label: "Coughing" },
+    { id: "sneezing", label: "Sneezing" },
+    { id: "labored_breath", label: "Labored breathing" },
+    { id: "nasal_discharge", label: "Nasal discharge" },
+    { id: "reverse_sneeze", label: "Reverse sneezing" },
+    { id: "panting", label: "Heavy panting at rest" },
+  ]},
+  { id: "skin", icon: "🧴", name: "Skin & Coat", symptoms: [
+    { id: "itching", label: "Itching/scratching" },
+    { id: "hair_loss", label: "Hair loss" },
+    { id: "rash", label: "Rash or redness" },
+    { id: "hot_spot", label: "Hot spot (moist sore)" },
+    { id: "flakes", label: "Flaky/dandruff coat" },
+    { id: "bad_odor", label: "Skin odor" },
+  ]},
+  { id: "ears", icon: "👂", name: "Ears", symptoms: [
+    { id: "head_shake", label: "Head shaking" },
+    { id: "ear_scratch", label: "Scratching ears" },
+    { id: "ear_discharge", label: "Ear discharge/odor" },
+    { id: "ear_redness", label: "Red/swollen ear" },
+  ]},
+  { id: "eyes", icon: "👁️", name: "Eyes", symptoms: [
+    { id: "eye_discharge", label: "Eye discharge" },
+    { id: "squinting", label: "Squinting" },
+    { id: "red_eye", label: "Red eye(s)" },
+    { id: "cloudy_eye", label: "Cloudy eye" },
+    { id: "pawing_eye", label: "Pawing at eye" },
+  ]},
+  { id: "ortho", icon: "🦴", name: "Mobility & Joints", symptoms: [
+    { id: "lameness", label: "Lameness / limping" },
+    { id: "stiff_rise", label: "Stiff rising" },
+    { id: "no_jump", label: "Reluctance to jump" },
+    { id: "drag_rear", label: "Dragging rear legs" },
+    { id: "yelp_touch", label: "Yelps when touched" },
+    { id: "hunched_back", label: "Hunched back posture" },
+  ]},
+  { id: "neuro", icon: "🧠", name: "Neurological", symptoms: [
+    { id: "seizure", label: "Seizure" },
+    { id: "head_tilt", label: "Head tilt" },
+    { id: "balance_loss", label: "Balance loss" },
+    { id: "pacing", label: "Pacing/restlessness" },
+    { id: "circling", label: "Walking in circles" },
+  ]},
+  { id: "urin", icon: "💧", name: "Urinary", symptoms: [
+    { id: "frequent_urin", label: "Frequent urination" },
+    { id: "accidents", label: "House accidents" },
+    { id: "blood_urine", label: "Blood in urine" },
+    { id: "straining_urin", label: "Straining to urinate" },
+    { id: "increased_thirst", label: "Drinking more" },
+  ]},
+  { id: "behavior", icon: "😴", name: "Behavior & Energy", symptoms: [
+    { id: "lethargy", label: "Lethargy" },
+    { id: "restless", label: "Restless / can't settle" },
+    { id: "hiding", label: "Hiding" },
+    { id: "aggression", label: "Sudden aggression" },
+    { id: "confusion", label: "Confusion / disorientation" },
+  ]},
+  { id: "other", icon: "🌡️", name: "Other", symptoms: [
+    { id: "fever", label: "Fever (warm ears/nose)" },
+    { id: "pale_gums", label: "Pale gums" },
+    { id: "collapse", label: "Collapse / fainting" },
+    { id: "pain_general", label: "Seems painful" },
+  ]},
+];
+
+/* ============================================================
+   DATA: Quick-tag options for notes
+   ============================================================ */
+const QUICK_TAGS = [
+  { id: "vaccinated", label: "✓ Vaccinated", icon: "✓" },
+  { id: "on_meds", label: "💊 On medication", icon: "💊" },
+  { id: "diet_change", label: "🍖 Recent diet change", icon: "🍖" },
+  { id: "boarding", label: "🏨 Recently boarded", icon: "🏨" },
+  { id: "travel", label: "✈️ Recent travel", icon: "✈️" },
+  { id: "new_pet", label: "🐕 New pet in home", icon: "🐕" },
+  { id: "tx_prev", label: "🩺 Prior treatment", icon: "🩺" },
+  { id: "known_allergy", label: "⚠️ Known allergies", icon: "⚠️" },
+];
+
+/* ============================================================
+   DATA: Diagnostic conditions
+   ============================================================ */
+const CONDITIONS = [
+  {
+    id: "otitis", name: "Otitis Externa (Ear Infection)",
+    symptoms: ["head_shake", "ear_scratch", "ear_discharge", "ear_redness", "bad_odor"],
+    breeds: ["lab", "beagle", "golden", "poodle"],
+    severity: "moderate",
+    summary: "Inflammation/infection of the outer ear canal, very common in floppy-eared or moisture-prone breeds.",
+    homecare: ["Gently wipe visible debris with vet-approved ear cleaner", "Keep ears dry after swimming/baths", "Do NOT insert cotton swabs into the canal"],
+    treatment: ["Topical antimicrobial/anti-inflammatory ear drops", "Oral antibiotics for severe cases", "Cytology to identify yeast vs. bacteria vs. mites"],
+    vet_when: "Within 24–48h. Recurring infections warrant allergy workup.",
+    emergency: false,
+  },
+  {
+    id: "allergic_derm", name: "Atopic / Allergic Dermatitis",
+    symptoms: ["itching", "rash", "hair_loss", "hot_spot", "flakes", "ear_scratch"],
+    breeds: ["frenchie", "bulldog", "lab", "gsd", "boxer", "golden"],
+    severity: "moderate",
+    summary: "Environmental or food-related allergic skin disease. Chronic and management-focused rather than curable.",
+    homecare: ["Cool oatmeal baths", "Omega-3 fatty acid supplementation", "Wipe paws after outdoor walks", "Hypoallergenic diet trial (8–12 weeks)"],
+    treatment: ["Cytopoint injection or Apoquel tablets", "Antihistamines (adjunct)", "Topical steroid sprays", "Allergy testing + immunotherapy for refractory cases"],
+    vet_when: "Within a week for first onset; sooner if hot spots or self-trauma develop.",
+    emergency: false,
+  },
+  {
+    id: "gastro", name: "Acute Gastroenteritis",
+    symptoms: ["vomiting", "diarrhea", "no_appetite", "lethargy", "drooling"],
+    breeds: [],
+    severity: "mild-moderate",
+    summary: "Stomach upset from dietary indiscretion, sudden food change, parasites, or viruses.",
+    homecare: ["12–24h fast (adult dogs, healthy weight) with water access", "Reintroduce bland diet (boiled chicken + rice) in small meals", "Probiotics (FortiFlora or similar)"],
+    treatment: ["Anti-nausea injection (Cerenia)", "Fluid therapy if dehydrated", "Fecal parasite testing", "Anti-diarrheal where appropriate"],
+    vet_when: "If vomiting persists >24h, blood in stool, puppy/senior, or lethargy is marked.",
+    emergency: false,
+  },
+  {
+    id: "parvo", name: "Canine Parvovirus (Puppies)",
+    symptoms: ["vomiting", "diarrhea", "lethargy", "no_appetite", "fever"],
+    breeds: ["rottweiler", "gsd"],
+    severity: "emergency",
+    summary: "Severe viral illness in unvaccinated puppies. Highly contagious, often fatal without ICU care.",
+    homecare: ["Isolation from other dogs", "Do NOT attempt home treatment — this requires hospitalization"],
+    treatment: ["IV fluids + electrolyte correction", "Anti-emetics, broad-spectrum antibiotics", "Plasma or anti-endotoxin therapy"],
+    vet_when: "EMERGENCY — go to vet NOW. Survival drops sharply with delay.",
+    emergency: true,
+  },
+  {
+    id: "kennel_cough", name: "Kennel Cough (Infectious Tracheobronchitis)",
+    symptoms: ["cough", "sneezing", "nasal_discharge", "reverse_sneeze"],
+    breeds: [],
+    severity: "mild-moderate",
+    summary: "Contagious upper-airway infection common after boarding, grooming, or dog-park exposure.",
+    homecare: ["Humidifier or steam sessions", "Honey (½ tsp small / 1 tsp large dog)", "Restrict vigorous exercise (collar pressure worsens cough)", "Use harness, not collar"],
+    treatment: ["Often self-limiting in 2–3 weeks", "Doxycycline or amoxicillin-clavulanate if bacterial component suspected", "Cough suppressants for severe cases"],
+    vet_when: "If fever, lethargy, or any breathing difficulty develops.",
+    emergency: false,
+  },
+  {
+    id: "boas", name: "Brachycephalic Obstructive Airway Syndrome",
+    symptoms: ["labored_breath", "panting", "reverse_sneeze", "collapse"],
+    breeds: ["frenchie", "bulldog", "boxer"],
+    severity: "moderate-severe",
+    summary: "Anatomic airway restriction in short-nosed breeds — stenotic nares, elongated soft palate, everted saccules.",
+    homecare: ["Keep weight lean — obesity dramatically worsens symptoms", "Cool environment; avoid heat and stress", "Use harness, NEVER a neck collar", "Limit excitement/exercise"],
+    treatment: ["Airway exam under sedation", "Surgical correction (nares resection, palate shortening)", "Manage concurrent allergies that cause inflammation"],
+    vet_when: "If you notice any blue gums, collapse, or markedly worse episodes.",
+    emergency: false,
+  },
+  {
+    id: "bloat", name: "Gastric Dilatation-Volvulus (Bloat/GDV)",
+    symptoms: ["bloated_abdomen", "drooling", "restless", "panting", "collapse"],
+    breeds: ["gsd", "rottweiler", "poodle"],
+    severity: "emergency",
+    summary: "Life-threatening stomach twist. The stomach fills with gas and rotates, cutting off blood supply. Minutes matter.",
+    homecare: ["DO NOT WAIT. This is a true emergency."],
+    treatment: ["Emergency stabilization + surgical gastropexy", "Decompression of stomach", "Intensive post-op monitoring"],
+    vet_when: "GO TO EMERGENCY VET IMMEDIATELY. Survival drops from ~90% to <50% if treatment is delayed beyond 1–2 hours.",
+    emergency: true,
+  },
+  {
+    id: "ivdd", name: "Intervertebral Disc Disease (IVDD)",
+    symptoms: ["drag_rear", "hunched_back", "yelp_touch", "no_jump", "pain_general", "stiff_rise"],
+    breeds: ["dachshund", "frenchie", "beagle"],
+    severity: "severe",
+    summary: "Disc herniation in the spine. Long-backed breeds are especially predisposed. Range from mild pain to paralysis.",
+    homecare: ["STRICT crate rest for 4–6 weeks if mild", "Block all stairs, jumping, and rough play", "Use sling support to assist walking if weak"],
+    treatment: ["Pain management (gabapentin, NSAIDs)", "Muscle relaxants", "MRI/CT to localize lesion", "Surgery (hemilaminectomy) for severe or progressive cases"],
+    vet_when: "Any time this is suspected. If sudden paralysis, treat as emergency.",
+    emergency: false,
+  },
+  {
+    id: "hip_dysplasia", name: "Hip Dysplasia / Osteoarthritis",
+    symptoms: ["lameness", "stiff_rise", "no_jump", "hunched_back"],
+    breeds: ["lab", "gsd", "golden", "rottweiler", "bulldog", "border_collie"],
+    severity: "moderate",
+    summary: "Malformed hip joint leading to cartilage wear and osteoarthritis. Often presents in young adults or worsens with age.",
+    homecare: ["Maintain lean body condition", "Daily low-impact exercise (swimming is ideal)", "Orthopedic bed", "Joint supplements (glucosamine, chondroitin, omega-3, green-lipped mussel)"],
+    treatment: ["NSAIDs (carprofen, meloxicam) for flare-ups", "Weight management program", "Rehabilitation/physical therapy", "Hip replacement or femoral head ostectomy for severe cases"],
+    vet_when: "For diagnosis (X-rays) and to build a long-term management plan.",
+    emergency: false,
+  },
+  {
+    id: "dental", name: "Periodontal Disease",
+    symptoms: ["bad_odor", "drooling", "no_appetite", "weight_loss"],
+    breeds: ["yorkie", "poodle", "dachshund"],
+    severity: "moderate",
+    summary: "Progressive gum and tooth-supporting bone disease. By age 3, most dogs have some form of it.",
+    homecare: ["Daily tooth brushing (dog toothpaste only)", "Dental chews (VOHC-approved)", "Dental diet kibble", "Avoid hard bones/hooves that fracture teeth"],
+    treatment: ["Professional dental cleaning under anesthesia", "Tooth extractions for diseased teeth", "Annual recheck", "Antibiotics only if active infection"],
+    vet_when: "For annual dental exam; sooner if bleeding gums, dropped food, or facial swelling.",
+    emergency: false,
+  },
+  {
+    id: "hypothyroid", name: "Hypothyroidism",
+    symptoms: ["weight_gain", "hair_loss", "lethargy", "flakes", "itching"],
+    breeds: ["golden", "beagle", "husky", "poodle"],
+    severity: "moderate",
+    summary: "Low thyroid hormone production — usually autoimmune (lymphocytic thyroiditis). Middle-aged dogs.",
+    homecare: ["Once diagnosed: lifelong daily levothyroxine", "Recheck bloodwork 4–6 weeks after starting, then every 6 months"],
+    treatment: ["Total T4 + free T4 by equilibrium dialysis + TSH panel", "Levothyroxine replacement (Soloxine)", "Symptom improvement usually within 4–8 weeks"],
+    vet_when: "When symptoms develop — diagnosis is straightforward with bloodwork.",
+    emergency: false,
+  },
+  {
+    id: "diabetes", name: "Diabetes Mellitus",
+    symptoms: ["increased_thirst", "frequent_urin", "weight_loss", "lethargy", "accidents"],
+    breeds: ["poodle", "dachshund", "beagle"],
+    severity: "severe",
+    summary: "Insulin deficiency or resistance. Most common in middle-aged/older, overweight dogs.",
+    homecare: ["Strict 12-hour insulin schedule", "Consistent diet and exercise", "Monitor for hypoglycemia — keep Karo syrup on hand", "At-home glucose curves (under vet guidance)"],
+    treatment: ["Insulin (NPH or glargine) twice daily", "Prescription diabetic diet (high protein, high fiber)", "Glucose monitoring", "Treat concurrent UTIs promptly"],
+    vet_when: "Diagnosis is an emergency visit; stabilization takes days to weeks.",
+    emergency: false,
+  },
+  {
+    id: "uti", name: "Urinary Tract Infection",
+    symptoms: ["frequent_urin", "straining_urin", "blood_urine", "accidents", "lethargy"],
+    breeds: [],
+    severity: "mild-moderate",
+    summary: "Bacterial infection of the bladder. Common in females; can also indicate stones, diabetes, or Cushing's if recurring.",
+    homecare: ["Ensure constant access to fresh water", "More frequent walks to encourage emptying", "Cranberry supplements (evidence is mixed)"],
+    treatment: ["Urinalysis + culture & sensitivity", "Antibiotics for 7–14 days based on culture", "Abdominal ultrasound if stones suspected", "Repeat urinalysis 1 week post-treatment"],
+    vet_when: "Within a few days. Straining with no urine production in a male dog is an emergency (blockage).",
+    emergency: false,
+  },
+  {
+    id: "uri_block", name: "Urinary Obstruction (Male Dogs)",
+    symptoms: ["straining_urin", "bloated_abdomen", "lethargy", "pain_general", "collapse"],
+    breeds: [],
+    severity: "emergency",
+    summary: "Urethral blockage (stones, plug, tumor) — most common in males. Can be fatal within 48h.",
+    homecare: ["DO NOT WAIT. Emergency only."],
+    treatment: ["Catheterization under sedation", "IV fluids + electrolyte correction (hyperkalemia)", "Surgical intervention depending on cause"],
+    vet_when: "EMERGENCY. Any male dog straining to urinate with no output for >6h.",
+    emergency: true,
+  },
+  {
+    id: "kcs", name: "Keratoconjunctivitis Sicca (Dry Eye)",
+    symptoms: ["eye_discharge", "red_eye", "squinting", "cloudy_eye"],
+    breeds: ["cavalier", "yorkie"],
+    severity: "moderate",
+    summary: "Inadequate tear production. Thick yellow-green discharge is the giveaway.",
+    homecare: ["Lifelong artificial tears (cyclosporine/tacrolimus)", "Keep eyes clean with saline wipes"],
+    treatment: ["Schirmer tear test", "Cyclosporine or tacrolimus ophthalmic", "Artificial tear supplementation", "Treat secondary infections"],
+    vet_when: "Within a week of suspecting; permanent damage can occur if untreated.",
+    emergency: false,
+  },
+  {
+    id: "eye_ulcer", name: "Corneal Ulcer",
+    symptoms: ["squinting", "pawing_eye", "red_eye", "eye_discharge"],
+    breeds: ["frenchie", "bulldog", "boxer"],
+    severity: "severe",
+    summary: "Damage to the cornea — common in brachycephalics due to eye exposure and trauma.",
+    homecare: ["E-collar (cone) to prevent self-trauma", "Do NOT use over-the-counter eye drops — many are toxic to ulcerated corneas"],
+    treatment: ["Fluorescein stain to confirm", "Topical antibiotic drops (often fluoroquinolone)", "Pain control (atropine)", "Surgery (grid keratotomy, conjunctival flap) for deep/indolent ulcers"],
+    vet_when: "Same day. Untreated ulcers can perforate.",
+    emergency: false,
+  },
+  {
+    id: "heart_mvd", name: "Degenerative Mitral Valve Disease",
+    symptoms: ["cough", "labored_breath", "lethargy", "collapse"],
+    breeds: ["cavalier", "dachshund"],
+    severity: "moderate-severe",
+    summary: "Most common heart disease in dogs. Progressive leakiness of the mitral valve.",
+    homecare: ["Sodium-restricted diet when in heart failure", "Monitor resting respiratory rate (<30 bpm is good)", "Avoid heat and excessive exertion"],
+    treatment: ["Cardiac ultrasound + chest X-rays", "Pimobendan (Vetmedin)", "ACE inhibitors, diuretics as disease progresses", "Cardiology referral for staging"],
+    vet_when: "Any new cough in an at-risk breed warrants evaluation.",
+    emergency: false,
+  },
+  {
+    id: "seizure", name: "Idiopathic Epilepsy / Seizure Disorder",
+    symptoms: ["seizure", "confusion", "pacing", "collapse"],
+    breeds: ["border_collie", "beagle", "lab", "golden"],
+    severity: "severe",
+    summary: "Recurrent seizures without an underlying metabolic cause. Usually starts between 1–5 years.",
+    homecare: ["Do NOT put hands near the mouth", "Move furniture away; dim lights; reduce noise", "Time the seizure; record video if safe", "Keep a seizure log (date, length, description, post-ictal behavior)"],
+    treatment: ["Bloodwork + MRI + CSF tap to rule out structural causes", "Phenobarbital, levetiracetam, or zonisamide", "Cluster-buster protocol at home (rectal diazepam) for dogs that cluster"],
+    vet_when: "After first seizure: within 24–48h. Emergency if seizure lasts >5 min or clusters.",
+    emergency: false,
+  },
+  {
+    id: "heat_stroke", name: "Heat Stroke",
+    symptoms: ["panting", "collapse", "pale_gums", "drooling", "lethargy"],
+    breeds: ["bulldog", "frenchie", "boxer"],
+    severity: "emergency",
+    summary: "Core body temp >104°F. Can be fatal. Brachycephalics and obese dogs especially vulnerable.",
+    homecare: ["Wet coat with COOL (not cold) water — focus on paw pads, groin, armpits", "Offer small amounts of water", "Place fan on wet dog", "Get to vet even if symptoms seem to improve"],
+    treatment: ["Active cooling + IV fluids", "Coagulation panel (DIC risk)", "Monitor organ function for 24–48h"],
+    vet_when: "EMERGENCY. Every minute matters.",
+    emergency: true,
+  },
+  {
+    id: "gi_obstruction", name: "GI Foreign Body / Obstruction",
+    symptoms: ["vomiting", "no_appetite", "bloated_abdomen", "pain_general", "lethargy"],
+    breeds: [],
+    severity: "emergency",
+    summary: "Intestinal blockage from swallowed object (toy, sock, corn cob, etc.).",
+    homecare: ["Do NOT induce vomiting without vet instruction — sharp objects and some toxins make it dangerous"],
+    treatment: ["Abdominal X-rays ± ultrasound", "Endoscopic retrieval if accessible", "Surgical enterotomy if not", "IV fluids + anti-nausea"],
+    vet_when: "EMERGENCY. Especially in young dogs with sudden vomiting and known ingestion.",
+    emergency: true,
+  },
+  {
+    id: "addisons", name: "Hypoadrenocorticism (Addison's Disease)",
+    symptoms: ["lethargy", "vomiting", "diarrhea", "weight_loss", "collapse"],
+    breeds: ["poodle"],
+    severity: "severe",
+    summary: "Insufficient cortisol (and often aldosterone) production. Called 'the great pretender' because it mimics many other diseases.",
+    homecare: ["Lifelong replacement therapy once diagnosed", "Stress-dosing during illness/surgery"],
+    treatment: ["ACTH stimulation test to confirm", "Mineralocorticoid (fludrocortisone or DOCP injection)", "Glucocorticoid (prednisone) at physiologic doses", "Acute crisis: aggressive IV fluids + IV dexamethasone"],
+    vet_when: "Diagnosis ASAP. Acute crisis is an emergency.",
+    emergency: false,
+  },
+  {
+    id: "cushing", name: "Hyperadrenocorticism (Cushing's Disease)",
+    symptoms: ["increased_thirst", "frequent_urin", "hair_loss", "weight_gain", "bloated_abdomen", "panting"],
+    breeds: ["poodle", "dachshund", "beagle", "boxer"],
+    severity: "moderate",
+    summary: "Excess cortisol, usually from a pituitary tumor. Slow onset — owners often mistake signs for aging.",
+    homecare: ["Once treated, monitor appetite, thirst, energy", "Rechecks every 3–6 months"],
+    treatment: ["Low-dose dexamethasone suppression test + ACTH level", "Trilostane (Vetoryl) or mitotane", "Abdominal ultrasound to evaluate adrenal glands"],
+    vet_when: "When pattern of symptoms is recognized — diagnosis takes time and repeated testing.",
+    emergency: false,
+  },
+];
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const state = {
+  step: 1,
+  breed: null,
+  age: "",
+  weight: "",
+  sex: "",
+  symptoms: new Set(),
+  severity: null,
+  duration: null,
+  notes: "",
+  noteTags: new Set(),
+  sharedMode: false,
+};
+
+const STEP_NAMES = ["Patient profile", "Breed details", "Symptoms", "Severity & duration", "Clinical notes", "Results"];
+const TOTAL_STEPS = 6;
+
+/* ============================================================
+   ENCODING — case serialization for URL sharing
+   ============================================================ */
+function encodeCase(s) {
+  const compact = {
+    v: 1,
+    b: s.breed,
+    a: s.age,
+    w: +s.weight || 0,
+    sx: s.sex,
+    y: Array.from(s.symptoms),
+    sv: s.severity,
+    d: s.duration,
+    n: s.notes || "",
+    t: Array.from(s.noteTags || []),
+  };
+  const json = JSON.stringify(compact);
+  return btoa(unescape(encodeURIComponent(json)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeCase(hash) {
+  try {
+    const raw = hash.replace(/^#?case=/, '').replace(/^#?c=/, '');
+    let b64 = raw.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const json = decodeURIComponent(escape(atob(b64)));
+    const parsed = JSON.parse(json);
+    if (parsed.v !== 1) throw new Error("version");
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadFromShare() {
+  const hash = window.location.hash;
+  if (!hash || (!hash.startsWith("#case=") && !hash.startsWith("#c="))) return false;
+  const data = decodeCase(hash);
+  if (!data) return false;
+  state.breed = data.b;
+  state.age = data.a;
+  state.weight = data.w;
+  state.sex = data.sx;
+  state.symptoms = new Set(data.y || []);
+  state.severity = data.sv;
+  state.duration = data.d;
+  state.notes = data.n || "";
+  state.noteTags = new Set(data.t || []);
+  state.sharedMode = true;
+  state.step = 6;
+  return true;
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+const toastEl = document.getElementById("toast");
+let toastTimer;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+}
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+const card = document.getElementById("card");
+const stepNum = document.getElementById("stepNum");
+const stepName = document.getElementById("stepName");
+const progressFill = document.getElementById("progressFill");
+const progressPct = document.getElementById("progressPct");
+
+function updateProgress() {
+  stepNum.textContent = state.step;
+  stepName.textContent = STEP_NAMES[state.step - 1];
+  const pct = state.sharedMode ? 100 : ((state.step - 1) / (TOTAL_STEPS - 1)) * 100;
+  progressFill.style.width = pct + "%";
+  progressPct.textContent = Math.round(pct) + "%";
+}
+
+function render() {
+  updateProgress();
+  if (state.step === 1) renderStep1();
+  else if (state.step === 2) renderStep2();
+  else if (state.step === 3) renderStep3();
+  else if (state.step === 4) renderStep4();
+  else if (state.step === 5) renderStep5();
+  else if (state.step === 6) renderResults();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* STEP 1 — Breed */
+function renderStep1() {
+  card.innerHTML = `
+    <div class="step">
+      <h2>Which breed is your patient?</h2>
+      <p class="lede">Different breeds carry different genetic risks. This shapes the diagnostic weighting.</p>
+      <div class="breed-grid">
+        ${BREEDS.map(b => `
+          <button class="breed-btn ${state.breed === b.id ? "selected" : ""}" data-breed="${b.id}">
+            <span class="icon">${b.icon}</span>
+            <span class="name">${b.name}</span>
+            <span class="sub">${b.group}</span>
+          </button>
+        `).join("")}
+      </div>
+      <div class="nav">
+        <button class="btn btn-ghost" disabled aria-label="No previous step">← Back</button>
+        <button class="btn btn-primary" id="nextBtn" ${state.breed ? "" : "disabled"}>Next →</button>
+      </div>
+    </div>
+  `;
+  card.querySelectorAll(".breed-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.breed = btn.dataset.breed;
+      render();
+    });
+  });
+  document.getElementById("nextBtn").addEventListener("click", () => {
+    state.step = 2;
+    render();
+  });
+}
+
+/* STEP 2 — Age, weight, sex */
+function renderStep2() {
+  card.innerHTML = `
+    <div class="step">
+      <h2>Tell us about this dog</h2>
+      <p class="lede">Age and weight help calibrate dosing, growth-stage risks, and senior considerations.</p>
+      <div class="field-row">
+        <div class="field">
+          <label>Life stage</label>
+          <select id="age">
+            <option value="">Select…</option>
+            <option value="puppy" ${state.age === "puppy" ? "selected" : ""}>Puppy (0–1 yr)</option>
+            <option value="young" ${state.age === "young" ? "selected" : ""}>Young adult (1–4 yr)</option>
+            <option value="adult" ${state.age === "adult" ? "selected" : ""}>Adult (4–8 yr)</option>
+            <option value="senior" ${state.age === "senior" ? "selected" : ""}>Senior (8+ yr)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Weight (lbs)</label>
+          <input type="number" id="weight" min="1" max="250" placeholder="e.g., 45" value="${state.weight || ""}" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Sex</label>
+        <select id="sex">
+          <option value="">Select…</option>
+          <option value="female_intact" ${state.sex === "female_intact" ? "selected" : ""}>Female, intact</option>
+          <option value="female_spayed" ${state.sex === "female_spayed" ? "selected" : ""}>Female, spayed</option>
+          <option value="male_intact" ${state.sex === "male_intact" ? "selected" : ""}>Male, intact</option>
+          <option value="male_neutered" ${state.sex === "male_neutered" ? "selected" : ""}>Male, neutered</option>
+        </select>
+      </div>
+      <div class="nav">
+        <button class="btn btn-ghost" id="backBtn">← Back</button>
+        <button class="btn btn-primary" id="nextBtn" ${state.age && state.weight && state.sex ? "" : "disabled"}>Next →</button>
+      </div>
+    </div>
+  `;
+  const update = () => {
+    state.age = document.getElementById("age").value;
+    state.weight = document.getElementById("weight").value;
+    state.sex = document.getElementById("sex").value;
+    document.getElementById("nextBtn").disabled = !(state.age && state.weight && state.sex);
+  };
+  ["age", "weight", "sex"].forEach(id => document.getElementById(id).addEventListener("change", update));
+  document.getElementById("weight").addEventListener("input", update);
+  document.getElementById("backBtn").addEventListener("click", () => { state.step = 1; render(); });
+  document.getElementById("nextBtn").addEventListener("click", () => { state.step = 3; render(); });
+}
+
+/* STEP 3 — Symptoms */
+function renderStep3() {
+  card.innerHTML = `
+    <div class="step">
+      <h2>What are you observing?</h2>
+      <p class="lede">Check everything that applies. The more specific you are, the sharper the diagnosis.</p>
+      ${SYMPTOM_GROUPS.map(g => `
+        <div class="symptom-group">
+          <h3><span class="cat-icon">${g.icon}</span> ${g.name}</h3>
+          <div class="chips">
+            ${g.symptoms.map(s => `
+              <button class="chip ${state.symptoms.has(s.id) ? "selected" : ""}" data-symptom="${s.id}">
+                <span class="chip-check">✓</span>
+                ${s.label}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `).join("")}
+      <div class="nav">
+        <button class="btn btn-ghost" id="backBtn">← Back</button>
+        <button class="btn btn-primary" id="nextBtn" ${state.symptoms.size > 0 ? "" : "disabled"}>Next →</button>
+      </div>
+    </div>
+  `;
+  card.querySelectorAll(".chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      const id = chip.dataset.symptom;
+      if (state.symptoms.has(id)) state.symptoms.delete(id);
+      else state.symptoms.add(id);
+      chip.classList.toggle("selected");
+      document.getElementById("nextBtn").disabled = state.symptoms.size === 0;
+    });
+  });
+  document.getElementById("backBtn").addEventListener("click", () => { state.step = 2; render(); });
+  document.getElementById("nextBtn").addEventListener("click", () => { state.step = 4; render(); });
+}
+
+/* STEP 4 — Severity & duration */
+function renderStep4() {
+  card.innerHTML = `
+    <div class="step">
+      <h2>How severe and how long?</h2>
+      <p class="lede">This helps decide whether to go to an emergency clinic, schedule a vet visit, or manage at home.</p>
+      <div class="symptom-group">
+        <h3><span class="cat-icon">🎯</span> Overall severity</h3>
+        <div class="severity-row">
+          <button class="sev-btn ${state.severity === "mild" ? "selected" : ""}" data-sev="mild">
+            <span class="emoji">🙂</span>
+            <span class="label">Mild<br><span style="font-weight:400;color:var(--ink-soft)">still eating & active</span></span>
+          </button>
+          <button class="sev-btn ${state.severity === "moderate" ? "selected" : ""}" data-sev="moderate">
+            <span class="emoji">😐</span>
+            <span class="label">Moderate<br><span style="font-weight:400;color:var(--ink-soft)">off food, low energy</span></span>
+          </button>
+          <button class="sev-btn ${state.severity === "severe" ? "selected" : ""}" data-sev="severe">
+            <span class="emoji">😟</span>
+            <span class="label">Severe<br><span style="font-weight:400;color:var(--ink-soft)">pain, can't function</span></span>
+          </button>
+          <button class="sev-btn ${state.severity === "critical" ? "selected" : ""}" data-sev="critical">
+            <span class="emoji">🚨</span>
+            <span class="label">Critical<br><span style="font-weight:400;color:var(--ink-soft)">collapse, breathing</span></span>
+          </button>
+        </div>
+      </div>
+      <div class="symptom-group">
+        <h3><span class="cat-icon">⏱️</span> Duration</h3>
+        <div class="duration-grid">
+          <button class="dur-btn ${state.duration === "lt24h" ? "selected" : ""}" data-dur="lt24h">< 24 hours</button>
+          <button class="dur-btn ${state.duration === "1to3" ? "selected" : ""}" data-dur="1to3">1–3 days</button>
+          <button class="dur-btn ${state.duration === "4to7" ? "selected" : ""}" data-dur="4to7">4–7 days</button>
+          <button class="dur-btn ${state.duration === "1to4w" ? "selected" : ""}" data-dur="1to4w">1–4 weeks</button>
+          <button class="dur-btn ${state.duration === "gt1m" ? "selected" : ""}" data-dur="gt1m">> 1 month</button>
+        </div>
+      </div>
+      <div class="nav">
+        <button class="btn btn-ghost" id="backBtn">← Back</button>
+        <button class="btn btn-primary" id="nextBtn" ${state.severity && state.duration ? "" : "disabled"}>Next →</button>
+      </div>
+    </div>
+  `;
+  card.querySelectorAll(".sev-btn").forEach(b => b.addEventListener("click", () => {
+    state.severity = b.dataset.sev;
+    card.querySelectorAll(".sev-btn").forEach(x => x.classList.remove("selected"));
+    b.classList.add("selected");
+    checkReady();
+  }));
+  card.querySelectorAll(".dur-btn").forEach(b => b.addEventListener("click", () => {
+    state.duration = b.dataset.dur;
+    card.querySelectorAll(".dur-btn").forEach(x => x.classList.remove("selected"));
+    b.classList.add("selected");
+    checkReady();
+  }));
+  function checkReady() {
+    document.getElementById("nextBtn").disabled = !(state.severity && state.duration);
+  }
+  document.getElementById("backBtn").addEventListener("click", () => { state.step = 3; render(); });
+  document.getElementById("nextBtn").addEventListener("click", () => { state.step = 5; render(); });
+}
+
+/* STEP 5 — Clinical notes */
+function renderStep5() {
+  card.innerHTML = `
+    <div class="step">
+      <h2>Vet observations & notes</h2>
+      <p class="lede">Add anything relevant — exam findings, owner-reported history, recent changes. This becomes part of the shareable report.</p>
+
+      <div class="field">
+        <label>Clinical notes (free text)</label>
+        <textarea id="notes" placeholder="e.g., T 102.4°F, HR 110, MM pink, CRT 2s. Owner reports dog was at dog park 3 days ago. No vomiting observed. Last meal 18h ago. Up-to-date on DHPP and rabies.">${state.notes || ""}</textarea>
+      </div>
+
+      <div class="field" style="margin-top:18px;">
+        <label>Quick context tags (optional)</label>
+        <div class="chips" id="tagChips">
+          ${QUICK_TAGS.map(t => `
+            <button class="chip ${state.noteTags.has(t.id) ? "selected" : ""}" data-tag="${t.id}">
+              <span class="chip-check">✓</span>
+              ${t.label}
+            </button>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="nav">
+        <button class="btn btn-ghost" id="backBtn">← Back</button>
+        <button class="btn btn-primary" id="nextBtn">Run diagnosis →</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("notes").addEventListener("input", e => { state.notes = e.target.value; });
+  card.querySelectorAll("#tagChips .chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      const id = chip.dataset.tag;
+      if (state.noteTags.has(id)) state.noteTags.delete(id);
+      else state.noteTags.add(id);
+      chip.classList.toggle("selected");
+    });
+  });
+
+  document.getElementById("backBtn").addEventListener("click", () => { state.step = 4; render(); });
+  document.getElementById("nextBtn").addEventListener("click", () => { state.step = 6; render(); });
+}
+
+/* ============================================================
+   DIAGNOSIS ENGINE
+   ============================================================ */
+function scoreConditions() {
+  const breed = BREEDS.find(b => b.id === state.breed);
+  const breedPred = new Set(breed ? breed.predisposed : []);
+  const selectedSymptoms = state.symptoms;
+  const sevMult = { mild: 0.7, moderate: 1.0, severe: 1.3, critical: 1.6 }[state.severity] || 1;
+  const durAcute = state.duration === "lt24h" ? 1.3 : state.duration === "1to3" ? 1.1 : 1;
+  const durChronic = (state.duration === "1to4w" || state.duration === "gt1m") ? 1.2 : 1;
+
+  const scored = CONDITIONS.map(c => {
+    const matches = c.symptoms.filter(s => selectedSymptoms.has(s));
+    if (matches.length === 0) return { c, score: 0, matches: [] };
+    const symScore = matches.length / c.symptoms.length;
+    const breadthBonus = matches.length >= 3 ? 0.2 : 0;
+    const breedMatch = c.breeds.includes(state.breed) ? 0.4 : (c.breeds.length === 0 ? 0.1 : 0);
+
+    let fitMult = 1;
+    if (["bloat", "heat_stroke", "gi_obstruction", "parvo", "uri_block"].includes(c.id)) {
+      fitMult = durAcute;
+    } else if (["allergic_derm", "hypothyroid", "dental", "heart_mvd", "cushing", "diabetes", "kcs", "hip_dysplasia"].includes(c.id)) {
+      fitMult = durChronic;
+    }
+
+    const emergencyBoost = (state.severity === "critical" && c.emergency) ? 0.8 : 0;
+    const rawScore = (symScore + breadthBonus + breedMatch) * sevMult * fitMult + emergencyBoost;
+    return { c, score: rawScore, matches };
+  });
+
+  return scored.filter(s => s.score > 0.35).sort((a, b) => b.score - a.score).slice(0, 5);
+}
+
+/* ============================================================
+   STEP 6 — RESULTS
+   ============================================================ */
+function renderResults() {
+  updateProgress();
+  const breed = BREEDS.find(b => b.id === state.breed);
+  const ageLabel = { puppy: "Puppy", young: "Young adult", adult: "Adult", senior: "Senior" }[state.age];
+  const results = scoreConditions();
+  const hasEmergency = results.some(r => r.c.emergency);
+  const topIsEmergency = results[0] && results[0].c.emergency;
+
+  let sharedBanner = "";
+  if (state.sharedMode) {
+    sharedBanner = `
+      <div class="shared-banner">
+        <div class="icon">📨</div>
+        <div>
+          <strong>Shared diagnostic case.</strong>
+          This report was generated by a colleague and shared with you via WhatsApp. To start your own assessment,
+          <a id="clearShareLink">clear the link and restart</a>.
+        </div>
+      </div>
+    `;
+  }
+
+  const tagsHtml = Array.from(state.noteTags).map(tid => {
+    const t = QUICK_TAGS.find(x => x.id === tid);
+    return t ? `<span class="mini-tag">${t.label}</span>` : "";
+  }).join("");
+
+  const notesHtml = (state.notes && state.notes.trim()) || state.noteTags.size > 0 ? `
+    <div class="notes-display">
+      <span class="label">Vet observations</span>
+      ${state.notes ? state.notes.trim() : ""}
+      ${tagsHtml ? `<div class="tag-row">${tagsHtml}</div>` : ""}
+    </div>
+  ` : "";
+
+  let html = `
+    ${sharedBanner}
+    <div class="results-header">
+      <div class="patient">
+        <strong>${breed ? breed.name : "Mixed/Other"}</strong> · ${ageLabel} · ${state.weight} lbs<br>
+        <span style="font-size:12px;">${state.symptoms.size} symptom${state.symptoms.size === 1 ? "" : "s"} observed · ${state.severity} severity · duration: ${state.duration.replace("lt24h","<24h").replace("1to3","1–3 days").replace("4to7","4–7 days").replace("1to4w","1–4 weeks").replace("gt1m",">1 month")}</span>
+      </div>
+      <div class="results-header-actions">
+        <button class="btn btn-ghost" id="editBtn" style="font-size:13px;padding:8px 14px;">← Edit answers</button>
+        <button class="btn btn-wa" id="shareBtn" style="font-size:13px;padding:8px 16px;">💬 Share on WhatsApp</button>
+        <button class="btn btn-ghost" id="restartBtn" style="font-size:13px;padding:8px 14px;">↻ Start over</button>
+      </div>
+    </div>
+    ${notesHtml}
+  `;
+
+  if (results.length === 0) {
+    html += `
+      <div class="empty-state">
+        <div class="icon">🤔</div>
+        <h3 style="margin-bottom:8px;">No clear matches</h3>
+        <p>Based on what you entered, no specific conditions in our library scored strongly.<br>Try adding more symptoms or scheduling a routine exam to discuss subtle changes.</p>
+      </div>
+    `;
+  } else {
+    if (topIsEmergency) {
+      html += `
+        <div class="alert emergency">
+          <div class="alert-icon">🚨</div>
+          <div>
+            <strong>This may be a life-threatening emergency.</strong>
+            The top match is a condition that needs immediate veterinary intervention. Don't wait — go to your nearest emergency clinic now. Call ahead so they can prepare.
+          </div>
+        </div>
+      `;
+    } else if (hasEmergency) {
+      html += `
+        <div class="alert caution">
+          <div class="alert-icon">⚠️</div>
+          <div>
+            <strong>One of the matches is a potential emergency.</strong>
+            Scroll through the results below. If any of the red-flag symptoms (collapse, retching without vomit, male dog straining to urinate, bloated belly) appear, head to an emergency clinic right away.
+          </div>
+        </div>
+      `;
+    }
+
+    html += `<div class="dx-list">`;
+    results.forEach((r, idx) => {
+      const c = r.c;
+      const matchedTags = r.matches.slice(0, 4);
+      const pct = Math.min(99, Math.round(r.score * 80 + 20));
+
+      const sevTag = c.emergency
+        ? '<span class="tag warn">EMERGENCY</span>'
+        : c.severity === "severe" ? '<span class="tag warn">Severe</span>'
+        : c.severity === "moderate-severe" ? '<span class="tag warn">Moderate–Severe</span>'
+        : c.severity === "moderate" ? '<span class="tag caution">Moderate</span>'
+        : '<span class="tag">Mild–Moderate</span>';
+
+      html += `
+        <div class="dx-card ${idx === 0 ? "top" : ""}">
+          <div class="dx-rank">${idx === 0 ? "★ Top match" : `Match #${idx + 1}`} · ${pct}% fit</div>
+          <div class="dx-head">
+            <div class="dx-title">${c.name}</div>
+          </div>
+          <div class="dx-meta">
+            ${sevTag}
+            <span class="tag gray">${r.matches.length} of ${c.symptoms.length} symptoms match</span>
+            ${c.breeds.includes(state.breed) ? '<span class="tag">Breed predisposition</span>' : ''}
+          </div>
+          <div class="dx-summary">${c.summary}</div>
+
+          ${matchedTags.length > 0 ? `
+            <div class="dx-section">
+              <h4>Matched signs</h4>
+              <div class="summary-row">
+                ${matchedTags.map(m => `<span class="summary-chip">✓ ${m.replace(/_/g, " ")}</span>`).join("")}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="dx-section">
+            <h4>Home care (while arranging vet visit)</h4>
+            <div class="homecare"><strong>Do now:</strong> ${c.homecare.join(" · ")}</div>
+          </div>
+
+          <div class="dx-section">
+            <h4>Treatment plan your vet may recommend</h4>
+            <ul>${c.treatment.map(t => `<li>${t}</li>`).join("")}</ul>
+          </div>
+
+          <div class="dx-section">
+            <h4>When to see a vet</h4>
+            <div class="homecare">${c.vet_when}</div>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+
+    html += `
+      <div class="dx-section" style="margin-top:32px;">
+        <h4 style="font-size:14px;text-transform:none;letter-spacing:0;color:var(--ink);margin-bottom:12px;font-family:var(--serif);">📋 Suggested next steps</h4>
+        <ol style="padding-left:20px;font-size:14px;color:var(--ink-soft);line-height:1.8;">
+          <li><strong style="color:var(--ink);">Document.</strong> Photograph any visible symptoms. Note time of onset, frequency, and triggers.</li>
+          <li><strong style="color:var(--ink);">Isolate.</strong> If an infectious cause is possible (kennel cough, parvo), keep away from other dogs.</li>
+          <li><strong style="color:var(--ink);">Hydrate.</strong> Ensure fresh water is always available. Track drinking amount.</li>
+          <li><strong style="color:var(--ink);">Call your vet.</strong> Share this output when booking — most clinics welcome prepared clients.</li>
+          ${hasEmergency ? `<li style="color:var(--warn);font-weight:600;">🚨 Go to the nearest emergency clinic immediately.</li>` : ''}
+        </ol>
+      </div>
+    `;
+  }
+
+  card.innerHTML = `
+    <div class="step">
+      <h2>Diagnostic summary</h2>
+      <p class="lede">A weighted ranking based on observed symptoms, breed predispositions, severity, and duration. Use this as a starting point for your vet conversation.</p>
+      ${html}
+    </div>
+  `;
+
+  document.getElementById("restartBtn").addEventListener("click", restart);
+  document.getElementById("editBtn").addEventListener("click", () => { state.step = 4; render(); });
+  document.getElementById("shareBtn").addEventListener("click", openShareModal);
+  if (state.sharedMode) {
+    document.getElementById("clearShareLink").addEventListener("click", () => {
+      history.replaceState(null, "", window.location.pathname);
+      restart();
+    });
+  }
+}
+
+/* ============================================================
+   WHATSAPP SHARE
+   ============================================================ */
+function buildShareUrl() {
+  const baseUrl = window.location.origin + window.location.pathname;
+  return baseUrl + "#case=" + encodeCase(state);
+}
+
+function buildShareMessage() {
+  const breed = BREEDS.find(b => b.id === state.breed);
+  const ageLabel = { puppy: "Puppy", young: "Young adult", adult: "Adult", senior: "Senior" }[state.age];
+  const sevEmoji = { mild: "🙂", moderate: "😐", severe: "😟", critical: "🚨" }[state.severity];
+  const symptomList = Array.from(state.symptoms).slice(0, 6).map(s => s.replace(/_/g, " ")).join(", ");
+  const moreSymptoms = state.symptoms.size > 6 ? ` (+${state.symptoms.size - 6} more)` : "";
+  const results = scoreConditions();
+  const top = results[0];
+  const topLine = top ? `\n*Top match:* ${top.c.name}${top.c.emergency ? " ⚠️ EMERGENCY" : ""}` : "";
+  const noteLine = state.notes ? `\n\n*Vet notes:* ${state.notes.slice(0, 280)}${state.notes.length > 280 ? "…" : ""}` : "";
+
+  return `🐾 *PawCheck Diagnostic Case*
+${breed ? breed.icon + " " : ""}${breed ? breed.name : "Dog"} · ${ageLabel} · ${state.weight}lbs · ${state.severity} ${sevEmoji}
+Duration: ${state.duration.replace("lt24h","<24h").replace("1to3","1–3d").replace("4to7","4–7d").replace("1to4w","1–4w").replace("gt1m",">1mo")}
+
+*Symptoms:* ${symptomList}${moreSymptoms}${topLine}${noteLine}
+
+🔗 *Open full report:*
+${buildShareUrl()}`;
+}
+
+function openShareModal() {
+  const link = buildShareUrl();
+  document.getElementById("shareLinkBox").textContent = link;
+  document.getElementById("shareModal").classList.add("open");
+}
+
+function closeShareModal() {
+  document.getElementById("shareModal").classList.remove("open");
+}
+
+function setupShareModal() {
+  document.getElementById("closeModalBtn").addEventListener("click", closeShareModal);
+  document.getElementById("shareModal").addEventListener("click", e => {
+    if (e.target.id === "shareModal") closeShareModal();
+  });
+
+  document.getElementById("copyLinkBtn").addEventListener("click", async () => {
+    const link = buildShareUrl();
+    try {
+      await navigator.clipboard.writeText(link);
+      showToast("✓ Link copied to clipboard");
+    } catch (e) {
+      // Fallback for non-secure contexts
+      const ta = document.createElement("textarea");
+      ta.value = link;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast("✓ Link copied"); } catch (e2) { showToast("Copy failed — select manually"); }
+      document.body.removeChild(ta);
+    }
+  });
+
+  document.getElementById("openWaBtn").addEventListener("click", () => {
+    const msg = buildShareMessage();
+    const waUrl = "https://wa.me/?text=" + encodeURIComponent(msg);
+    window.open(waUrl, "_blank", "noopener");
+    closeShareModal();
+  });
+}
+
+/* ============================================================
+   CONTROL
+   ============================================================ */
+function restart() {
+  state.step = 1;
+  state.breed = null;
+  state.age = "";
+  state.weight = "";
+  state.sex = "";
+  state.symptoms = new Set();
+  state.severity = null;
+  state.duration = null;
+  state.notes = "";
+  state.noteTags = new Set();
+  state.sharedMode = false;
+  render();
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+setupShareModal();
+const loadedShared = loadFromShare();
+render();
+</script>
+</body>
+</html>

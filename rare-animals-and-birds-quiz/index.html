@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rare Animals & Birds Quiz</title>
+  <style>
+    :root { --bg:#f7fbff; --card:#ffffff; --ink:#17202a; --accent:#2e7d32; --soft:#e8f5e9; --bad:#ffebee; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:linear-gradient(180deg,#e3f2fd,var(--bg)); color:var(--ink); }
+    header { text-align:center; padding:28px 14px 12px; }
+    h1 { margin:0; font-size: clamp(26px,5vw,42px); }
+    .subtitle { margin:8px auto 0; max-width:720px; font-size:18px; color:#455a64; }
+    .wrap { max-width:850px; margin:0 auto; padding:16px; }
+    .card { background:var(--card); border-radius:22px; box-shadow:0 10px 30px rgba(0,0,0,.12); padding:22px; margin-bottom:22px; overflow:hidden; }
+    .topline { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+    .pill { background:#e3f2fd; color:#0d47a1; padding:8px 12px; border-radius:999px; font-weight:700; }
+    .timer { background:#fff3e0; color:#e65100; padding:8px 12px; border-radius:999px; font-weight:800; }
+    .animal-art { width:100%; height:250px; border-radius:18px; display:grid; place-items:center; background:radial-gradient(circle at 30% 20%,#fffde7,#dcedc8); border:2px solid #c8e6c9; font-size:120px; margin:14px 0; }
+    .hint { background:#f1f8e9; border-left:6px solid var(--accent); padding:12px 14px; border-radius:10px; font-size:18px; margin:12px 0; }
+    .question { font-size:22px; font-weight:800; margin:16px 0 10px; }
+    .options { display:grid; gap:10px; margin-top:12px; }
+    button.option { width:100%; text-align:left; font-size:18px; padding:14px 16px; border:2px solid #cfd8dc; border-radius:14px; background:white; cursor:pointer; transition:.15s; }
+    button.option:hover { transform:translateY(-1px); border-color:#90caf9; }
+    button.option.correct { background:var(--soft); border-color:#2e7d32; font-weight:800; }
+    button.option.wrong { background:var(--bad); border-color:#c62828; }
+    .answer { display:none; margin-top:16px; padding:14px; border-radius:14px; background:#e8f5e9; font-size:19px; border:1px solid #a5d6a7; }
+    .controls { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:18px 0; }
+    .mainbtn { border:0; background:#1565c0; color:white; border-radius:999px; padding:13px 22px; font-size:17px; font-weight:800; cursor:pointer; }
+    .mainbtn.secondary { background:#546e7a; }
+    .score { text-align:center; font-size:22px; font-weight:900; margin:12px 0; }
+    footer { text-align:center; color:#607d8b; padding:18px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Rare Animals & Birds Quiz</h1>
+  <p class="subtitle">20 easy questions for ages 12–14. A hint is shown first. The correct answer appears automatically after a short time.</p>
+</header>
+<div class="wrap">
+  <div id="quiz" class="card"></div>
+  <div class="controls">
+    <button class="mainbtn secondary" onclick="prevQ()">Back</button>
+    <button class="mainbtn" onclick="nextQ()">Next</button>
+    <button class="mainbtn secondary" onclick="restart()">Restart</button>
+  </div>
+  <div class="score" id="score"></div>
+</div>
+<footer>Made for Rao Yenamandra</footer>
+<script>
+const questions = [
+  {emoji:'🐦', name:'Shoebill', hint:'This tall bird has a huge shoe-shaped bill and lives near African wetlands.', options:['Shoebill','Toucan','Pelican','Heron'], answer:'Shoebill'},
+  {emoji:'🦜', name:'Kakapo', hint:'A green, flightless parrot from New Zealand that is active at night.', options:['Macaw','Kakapo','Kiwi','Parakeet'], answer:'Kakapo'},
+  {emoji:'🐦', name:'Kiwi', hint:'A small flightless bird from New Zealand with a long beak.', options:['Emu','Kiwi','Penguin','Owl'], answer:'Kiwi'},
+  {emoji:'🦉', name:'Snowy Owl', hint:'A white owl that lives in cold Arctic regions.', options:['Snowy Owl','Eagle','Falcon','Stork'], answer:'Snowy Owl'},
+  {emoji:'🐧', name:'Little Blue Penguin', hint:'The smallest penguin, with bluish feathers.', options:['King Penguin','Little Blue Penguin','Puffin','Albatross'], answer:'Little Blue Penguin'},
+  {emoji:'🦢', name:'Secretary Bird', hint:'A long-legged African bird that hunts snakes on the ground.', options:['Secretary Bird','Flamingo','Crane','Ibis'], answer:'Secretary Bird'},
+  {emoji:'🦌', name:'Saiga Antelope', hint:'This antelope has a very unusual flexible nose.', options:['Eland','Saiga Antelope','Gazelle','Moose'], answer:'Saiga Antelope'},
+  {emoji:'🐒', name:'Aye-aye', hint:'A lemur from Madagascar with a long thin finger used to find insects.', options:['Aye-aye','Tarsier','Marmoset','Gibbon'], answer:'Aye-aye'},
+  {emoji:'🦎', name:'Axolotl', hint:'A smiling water animal that can regrow body parts.', options:['Axolotl','Gecko','Newt','Iguana'], answer:'Axolotl'},
+  {emoji:'🐟', name:'Leafy Sea Dragon', hint:'A sea animal that looks like floating seaweed.', options:['Seahorse','Leafy Sea Dragon','Eel','Clownfish'], answer:'Leafy Sea Dragon'},
+  {emoji:'🐺', name:'Maned Wolf', hint:'A long-legged wild canid from South America.', options:['Fox','Maned Wolf','Coyote','Jackal'], answer:'Maned Wolf'},
+  {emoji:'🐈', name:'Pallas’s Cat', hint:'A fluffy wild cat with a flat-looking face from Central Asia.', options:['Lynx','Pallas’s Cat','Ocelot','Leopard Cat'], answer:'Pallas’s Cat'},
+  {emoji:'🦏', name:'Sumatran Rhino', hint:'The smallest rhinoceros and one of the rarest large mammals.', options:['White Rhino','Sumatran Rhino','Hippo','Tapir'], answer:'Sumatran Rhino'},
+  {emoji:'🐘', name:'Okapi', hint:'It has zebra-like legs but is related to the giraffe.', options:['Okapi','Zebra','Eland','Tapir'], answer:'Okapi'},
+  {emoji:'🦊', name:'Fennec Fox', hint:'A desert fox with very large ears.', options:['Arctic Fox','Fennec Fox','Red Panda','Dingo'], answer:'Fennec Fox'},
+  {emoji:'🐼', name:'Red Panda', hint:'A small tree-climbing animal with a ringed tail.', options:['Red Panda','Raccoon','Koala','Sloth'], answer:'Red Panda'},
+  {emoji:'🦅', name:'Harpy Eagle', hint:'A powerful rainforest eagle with a crown of feathers.', options:['Harpy Eagle','Bald Eagle','Condor','Kite'], answer:'Harpy Eagle'},
+  {emoji:'🦤', name:'Kagu', hint:'A rare gray bird from New Caledonia that cannot fly well.', options:['Kagu','Dodo','Kiwi','Rail'], answer:'Kagu'},
+  {emoji:'🐬', name:'Vaquita', hint:'The world’s rarest small porpoise, found in the Gulf of California.', options:['Vaquita','Dolphin','Seal','Narwhal'], answer:'Vaquita'},
+  {emoji:'🦥', name:'Pangolin', hint:'A shy mammal covered with scales.', options:['Armadillo','Pangolin','Anteater','Porcupine'], answer:'Pangolin'}
+];
+let i=0, score=0, answered=false, timer=null, countdown=8;
+function render(){
+  answered=false; countdown=8; clearInterval(timer);
+  const q=questions[i];
+  document.getElementById('quiz').innerHTML = `
+    <div class="topline"><span class="pill">Question ${i+1} of ${questions.length}</span><span class="timer" id="timer">Answer in ${countdown}s</span></div>
+    <div class="animal-art" aria-label="animal picture">${q.emoji}</div>
+    <div class="hint"><b>Hint:</b> ${q.hint}</div>
+    <div class="question">Which animal or bird is this?</div>
+    <div class="options">${q.options.map(o=>`<button class="option" onclick="choose('${o.replace(/'/g,"\\'")}')">${o}</button>`).join('')}</div>
+    <div class="answer" id="answer"><b>Correct answer:</b> ${q.answer}</div>`;
+  document.getElementById('score').textContent = `Score: ${score} / ${questions.length}`;
+  timer=setInterval(()=>{
+    countdown--; document.getElementById('timer').textContent = countdown>0 ? `Answer in ${countdown}s` : 'Answer shown';
+    if(countdown<=0){ reveal(); setTimeout(()=>{ if(i<questions.length-1) nextQ(); }, 2500); }
+  },1000);
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function reveal(){
+  clearInterval(timer);
+  const q=questions[i];
+  document.querySelectorAll('.option').forEach(b=>{ if(b.textContent===q.answer) b.classList.add('correct'); b.disabled=true; });
+  document.getElementById('answer').style.display='block';
+}
+function choose(o){
+  if(answered) return; answered=true;
+  const q=questions[i];
+  if(o===q.answer) score++;
+  document.querySelectorAll('.option').forEach(b=>{
+    if(b.textContent===q.answer) b.classList.add('correct');
+    else if(b.textContent===o) b.classList.add('wrong');
+    b.disabled=true;
+  });
+  document.getElementById('answer').style.display='block';
+  document.getElementById('score').textContent = `Score: ${score} / ${questions.length}`;
+  clearInterval(timer);
+  setTimeout(()=>{ if(i<questions.length-1) nextQ(); }, 2500);
+}
+function nextQ(){ if(i<questions.length-1){ i++; render(); } else { clearInterval(timer); document.getElementById('quiz').innerHTML=`<h2>Quiz complete!</h2><p class="score">Final Score: ${score} / ${questions.length}</p><p>Press Restart to play again.</p>`; } }
+function prevQ(){ if(i>0){ i--; render(); } }
+function restart(){ i=0; score=0; render(); }
+render();
+</script>
+</body>
+</html>

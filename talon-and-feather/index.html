@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Talon &amp; Feather — A Bird Predator–Prey Web</title>
+<style>
+  :root{
+    --bg-0:#ffffff;
+    --parchment:#1c1710;
+    --parchment-dim:#6b6152;
+    --ink:#1c1710;
+    --line-soft: rgba(28,23,16,0.13);
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; height:100%; background:var(--bg-0);
+    color:var(--parchment);
+    font-family: Georgia, "Iowan Old Style", serif;
+    overflow:hidden;
+  }
+  body::before{ content:none; }
+  header{
+    position:relative; z-index:2; padding:20px 28px 12px 28px;
+    display:flex; align-items:baseline; justify-content:space-between; gap:20px; flex-wrap:wrap;
+    border-bottom:1px solid var(--line-soft);
+  }
+  .brand{display:flex; align-items:baseline; gap:14px;}
+  .brand h1{ font-size:26px; margin:0; color:var(--parchment); font-weight:700; }
+  .brand h1 em{ color:#c1622e; font-style:italic; }
+  .brand .sub{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2.5px; text-transform:uppercase; color:var(--parchment-dim); opacity:0.8; }
+  .field-note{ font-family:Arial,sans-serif; font-size:12px; color:var(--parchment-dim); max-width:340px; line-height:1.5; text-align:right; }
+  .field-note b{color:var(--parchment);}
+
+
+  #app{ position:relative; z-index:1; display:flex; height:calc(100% - 84px); }
+
+  #rail{ width:250px; flex:0 0 250px; padding:16px 12px 16px 24px; display:flex; flex-direction:column; gap:14px; font-family:Arial,sans-serif; overflow-y:auto; }
+  .rail-block h2{ font-family:Georgia,serif; font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:var(--parchment-dim); margin:0 0 8px 0; font-weight:700; }
+  #search{ width:100%; padding:8px 11px; border-radius:8px; border:1px solid rgba(28,23,16,0.25); background:rgba(28,23,16,0.06); color:var(--parchment); font-size:13px; font-family:inherit; }
+  #search::placeholder{ color:var(--parchment-dim); opacity:0.6; }
+  #search:focus{ outline:none; border-color:#d9a441; }
+
+  .chip-list{ display:flex; flex-direction:column; gap:5px; }
+  .chip{ display:flex; align-items:center; gap:8px; padding:5px 8px; border-radius:7px; cursor:pointer; font-size:12px; color:var(--parchment); user-select:none; transition: background 0.15s, opacity 0.15s; }
+  .chip:hover{ background:rgba(28,23,16,0.06); }
+  .chip.off{ opacity:0.35; }
+  .chip .dot{ width:9px; height:9px; border-radius:50%; flex:0 0 9px; }
+
+  #birdList{ display:grid; grid-template-columns:1fr 1fr; gap:7px; max-height:280px; overflow-y:auto; padding-right:2px; }
+  .bird-card{
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    padding:7px 4px 6px 4px; border-radius:9px; cursor:pointer; text-align:center;
+    border:1px solid rgba(28,23,16,0.1); background:rgba(28,23,16,0.03);
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .bird-card:hover{ background:rgba(28,23,16,0.08); }
+  .bird-card.selected{ background:rgba(193,98,46,0.22); border-color:#c1622e; }
+  .bird-card .name{ font-size:10.5px; color:var(--parchment-dim); line-height:1.2; }
+  .bird-card.selected .name{ color:var(--parchment); }
+  .bird-card .bird-icon svg{ display:block; }
+
+  button.reset{ margin-top:2px; padding:7px 10px; border-radius:8px; cursor:pointer; border:1px solid rgba(28,23,16,0.25); background:transparent; color:var(--parchment-dim); font-family:inherit; font-size:11.5px; letter-spacing:0.5px; transition: border-color 0.15s, color 0.15s; }
+  button.reset:hover{ border-color:#a8761c; color:#a8761c; }
+
+  #graphWrap{ flex:1 1 auto; position:relative; }
+
+  svg#graph{ width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
+  svg#graph.panning{ cursor:grabbing; }
+
+  .link{ fill:none; stroke:var(--line-soft); stroke-width:1.4px; transition: stroke 0.2s, opacity 0.2s; }
+  .link.as-predator{ stroke:#c1622e; stroke-width:2.4px; opacity:0.95; }
+  .link.as-prey{ stroke:#d9a441; stroke-width:2.4px; opacity:0.95; }
+  .link.dim{ opacity:0.05; }
+
+  .node-label{ font-family:Arial,sans-serif; font-size:10.5px; fill:var(--parchment-dim); pointer-events:none; transition: fill 0.2s, opacity 0.2s; }
+  .node-label.focused{ fill:var(--parchment); font-weight:700; font-size:12px; }
+  .node-label.dim{ opacity:0.15; }
+
+  .node circle{ stroke:var(--bg-0); stroke-width:2px; cursor:pointer; transition: opacity 0.2s; }
+  .node.dim circle{ opacity:0.15; }
+  .node.hidden{ display:none; }
+
+  #hint{ position:absolute; bottom:12px; left:16px; font-family:Arial,sans-serif; font-size:11px; color:var(--parchment-dim); opacity:0.55; pointer-events:none; }
+
+  #detail{ width:290px; flex:0 0 290px; padding:18px 24px 18px 14px; overflow-y:auto; font-family:Arial,sans-serif; }
+  #detail .empty{ color:var(--parchment-dim); font-size:13px; line-height:1.6; margin-top:40px; font-family:Georgia,serif; font-style:italic; opacity:0.7; }
+  .card{ background:rgba(28,23,16,0.05); border:1px solid rgba(28,23,16,0.14); border-radius:14px; padding:16px; }
+  .card .cat-tag{ display:inline-block; font-size:9.5px; letter-spacing:1.5px; text-transform:uppercase; padding:3px 9px; border-radius:20px; margin-bottom:8px; font-weight:700; }
+  .card h3{ font-family:Georgia,serif; font-size:20px; margin:0 0 2px 0; color:var(--parchment); }
+  .card .latin{ font-size:11.5px; font-style:italic; color:var(--parchment-dim); margin-bottom:8px; }
+  .card .bird-icon-big{ display:flex; justify-content:center; margin:8px 0 12px 0; }
+  .card .stat-row{ display:flex; gap:16px; margin-bottom:12px; }
+  .card .stat{ font-size:10.5px; color:var(--parchment-dim); }
+  .card .stat b{ display:block; font-size:17px; color:var(--parchment); font-family:Georgia,serif; }
+  .rel-section{ margin-top:12px; }
+  .rel-section h4{ font-size:10.5px; letter-spacing:1.5px; text-transform:uppercase; margin:0 0 7px 0; }
+  .rel-section h4.pred{ color:#c1622e; }
+  .rel-section h4.prey{ color:#a8761c; }
+
+  .rel-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; }
+  .rel-list li{ font-size:12px; color:var(--parchment); padding:5px 9px; border-radius:7px; background:rgba(28,23,16,0.04); cursor:pointer; display:flex; align-items:center; gap:8px; transition: background 0.15s; }
+  .rel-list li:hover{ background:rgba(28,23,16,0.11); }
+  .rel-list .none{ color:var(--parchment-dim); font-style:italic; background:none; cursor:default; }
+  .rel-list .icon-16 svg{ display:block; }
+
+  ::-webkit-scrollbar{ width:7px; height:7px; }
+  ::-webkit-scrollbar-thumb{ background:rgba(28,23,16,0.15); border-radius:10px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Talon &amp; <em>Feather</em></h1>
+    <span class="sub">a field web of who eats whom</span>
+  </div>
+  <div class="field-note">Click any bird to trace its story both ways — <b style="color:#c1622e">rust lines</b> show what it hunts, <b style="color:#a8761c">gold lines</b> show what hunts it.</div>
+</header>
+
+<div id="app">
+  <aside id="rail">
+    <div class="rail-block">
+      <h2>Find a bird</h2>
+      <input id="search" type="text" placeholder="e.g. Robin, Falcon…" autocomplete="off">
+    </div>
+    <div class="rail-block">
+      <h2>Guild</h2>
+      <div class="chip-list" id="chipList"></div>
+    </div>
+    <div class="rail-block" style="flex:1; min-height:0; display:flex; flex-direction:column;">
+
+      <h2>All 26 birds</h2>
+      <div id="birdList"></div>
+    </div>
+    <button class="reset" id="resetBtn">↺ Reset view</button>
+  </aside>
+
+  <div id="graphWrap">
+    <svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="hint">Drag a bird to rearrange · scroll to zoom · click empty space to clear</div>
+  </div>
+
+  <aside id="detail">
+    <div class="empty" id="detailEmpty">Select a bird from the web, the list, or the search box to see who it eats — and who eats it.</div>
+    <div id="detailCard" style="display:none;"></div>
+  </aside>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   DATA
+============================================================ */
+var CATS = {
+  raptor:   { label:"Raptors & Owls",   color:"#c1622e" },
+  corvid:   { label:"Corvids",          color:"#8e6fb0" },
+  songbird: { label:"Songbirds & Doves",color:"#d9a441" },
+  waterfowl:{ label:"Waterfowl",        color:"#4d8fac" },
+  gamebird: { label:"Gamebirds",        color:"#8a9a4e" },
+  gull:     { label:"Gulls",            color:"#4fa3a0" }
+};
+
+
+var BIRDS = [
+  { id:"bald_eagle",    name:"Bald Eagle",           latin:"Haliaeetus leucocephalus", cat:"raptor" },
+  { id:"golden_eagle",  name:"Golden Eagle",         latin:"Aquila chrysaetos",         cat:"raptor" },
+  { id:"peregrine",     name:"Peregrine Falcon",     latin:"Falco peregrinus",          cat:"raptor" },
+  { id:"redtail",       name:"Red-tailed Hawk",      latin:"Buteo jamaicensis",         cat:"raptor" },
+  { id:"coopers",       name:"Cooper's Hawk",        latin:"Accipiter cooperii",        cat:"raptor" },
+  { id:"sharpshin",     name:"Sharp-shinned Hawk",   latin:"Accipiter striatus",        cat:"raptor" },
+  { id:"goshawk",       name:"Northern Goshawk",     latin:"Accipiter gentilis",        cat:"raptor" },
+  { id:"merlin",        name:"Merlin",               latin:"Falco columbarius",         cat:"raptor" },
+  { id:"kestrel",       name:"American Kestrel",     latin:"Falco sparverius",          cat:"raptor" },
+  { id:"gh_owl",        name:"Great Horned Owl",     latin:"Bubo virginianus",          cat:"raptor" },
+  { id:"snowy_owl",     name:"Snowy Owl",            latin:"Bubo scandiacus",           cat:"raptor" },
+  { id:"osprey",        name:"Osprey",               latin:"Pandion haliaetus",         cat:"raptor" },
+  { id:"crow",          name:"American Crow",        latin:"Corvus brachyrhynchos",     cat:"corvid" },
+  { id:"raven",         name:"Common Raven",         latin:"Corvus corax",              cat:"corvid" },
+  { id:"blue_jay",      name:"Blue Jay",             latin:"Cyanocitta cristata",       cat:"corvid" },
+  { id:"gull",          name:"Herring Gull",         latin:"Larus argentatus",          cat:"gull" },
+  { id:"pigeon",        name:"Rock Pigeon",          latin:"Columba livia",             cat:"songbird" },
+  { id:"mourning_dove", name:"Mourning Dove",        latin:"Zenaida macroura",          cat:"songbird" },
+  { id:"sparrow",       name:"House Sparrow",        latin:"Passer domesticus",         cat:"songbird" },
+  { id:"robin",         name:"American Robin",       latin:"Turdus migratorius",        cat:"songbird" },
+  { id:"starling",      name:"European Starling",    latin:"Sturnus vulgaris",          cat:"songbird" },
+  { id:"cardinal",      name:"Northern Cardinal",    latin:"Cardinalis cardinalis",     cat:"songbird" },
+  { id:"grackle",       name:"Common Grackle",       latin:"Quiscalus quiscula",        cat:"songbird" },
+  { id:"mallard",       name:"Mallard",              latin:"Anas platyrhynchos",        cat:"waterfowl" },
+  { id:"pheasant",      name:"Ring-necked Pheasant", latin:"Phasianus colchicus",       cat:"gamebird" },
+  { id:"grouse",        name:"Ruffed Grouse",        latin:"Bonasa umbellus",           cat:"gamebird" }
+];
+
+var EATS = [
+  ["bald_eagle","mallard"], ["bald_eagle","gull"], ["bald_eagle","osprey"], ["bald_eagle","crow"],
+
+  ["golden_eagle","grouse"], ["golden_eagle","raven"], ["golden_eagle","pheasant"],
+  ["peregrine","pigeon"], ["peregrine","mourning_dove"], ["peregrine","starling"], ["peregrine","robin"],
+  ["redtail","pigeon"], ["redtail","pheasant"], ["redtail","crow"],
+  ["coopers","mourning_dove"], ["coopers","robin"], ["coopers","grackle"], ["coopers","starling"], ["coopers","pigeon"],
+  ["sharpshin","sparrow"], ["sharpshin","robin"], ["sharpshin","cardinal"],
+  ["goshawk","crow"], ["goshawk","grouse"], ["goshawk","raven"],
+  ["merlin","sparrow"], ["merlin","starling"],
+  ["kestrel","sparrow"],
+  ["gh_owl","crow"], ["gh_owl","osprey"], ["gh_owl","mallard"], ["gh_owl","peregrine"], ["gh_owl","pheasant"],
+  ["snowy_owl","mallard"], ["snowy_owl","sparrow"],
+  ["crow","sparrow"], ["crow","robin"],
+  ["raven","sparrow"],
+  ["blue_jay","sparrow"], ["blue_jay","robin"],
+  ["gull","sparrow"], ["gull","grackle"]
+];
+
+var byId = {};
+BIRDS.forEach(function(b){ byId[b.id] = b; });
+
+/* ============================================================
+   BIRD ICON — small original vector illustration, no network
+============================================================ */
+var FAMILY = {
+  owl:      ["gh_owl","snowy_owl"],
+  gull:     ["gull"],
+  duck:     ["mallard"],
+  gamebird: ["pheasant","grouse"],
+  corvid:   ["crow","raven","blue_jay"],
+  raptor:   ["bald_eagle","golden_eagle","peregrine","redtail","coopers","sharpshin","goshawk","merlin","kestrel","osprey"]
+};
+function familyOf(id){
+  for(var k in FAMILY){ if(FAMILY[k].indexOf(id) !== -1) return k; }
+
+  return "songbird";
+}
+var ACCENT = {
+  cardinal:"#c1372b", mallard:"#3f7a56", blue_jay:"#5a8fb5",
+  robin:"#c1622e", grackle:"#5b6b8c", starling:"#8a8a6e"
+};
+function shade(hex, amt){
+  var c = hex.replace("#","");
+  var num = parseInt(c,16);
+  var r = Math.min(255,Math.max(0,(num>>16)+amt));
+  var g = Math.min(255,Math.max(0,((num>>8)&0xff)+amt));
+  var b = Math.min(255,Math.max(0,(num&0xff)+amt));
+  return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+function birdIconSVG(bird, w, h){
+  w = w || 46; h = h || 32;
+  var fam = familyOf(bird.id);
+  var base = CATS[bird.cat].color;
+  var accent = ACCENT[bird.id] || shade(base, -28);
+  var eyes = (fam==="owl")
+    ? '<circle cx="12" cy="17" r="3.6" fill="#fff9ec"/><circle cx="12" cy="17" r="1.7" fill="#1c1710"/><circle cx="20" cy="17" r="3.6" fill="#fff9ec"/><circle cx="20" cy="17" r="1.7" fill="#1c1710"/>'
+    : '<circle cx="14" cy="16" r="1.6" fill="#1c1710"/>';
+  var beak = (fam==="raptor" || fam==="owl")
+    ? '<path d="M8,22 C4,23 3,25 2,27 C4,27 7,26 9,25 Z" fill="#3a2a1a"/>'
+    : (fam==="duck")
+      ? '<path d="M6,22 C1,22 0,24 0,25 C0,26 1,27 6,26 Z" fill="#c98a1e"/>'
+      : '<path d="M8,21 L1,23 L8,25 Z" fill="#3a2a1a"/>';
+  var extra = "";
+  if(fam==="owl"){
+    extra = '<path d="M9,13 L13,3 L17,13 Z" fill="'+base+'"/><path d="M21,13 L25,3 L29,13 Z" fill="'+base+'"/>';
+  } else if(fam==="gull"){
+    extra = '<path d="M42,29 C55,24 60,15 57,8 C50,15 44,20 39,26 Z" fill="'+base+'" opacity="0.92"/>';
+
+  } else if(fam==="duck"){
+    extra = '<ellipse cx="15" cy="19" rx="8" ry="7" fill="'+accent+'"/>';
+  } else if(fam==="gamebird"){
+    extra = '<path d="M44,32 L60,20 L60,44 Z" fill="'+base+'"/>';
+  } else if(fam==="corvid"){
+    extra = '<path d="M44,29 L61,20 L58,35 Z" fill="'+base+'"/>';
+  } else {
+    extra = '<path d="M44,29 L55,25 L52,35 Z" fill="'+base+'"/>';
+  }
+  var head = (fam==="duck") ? '<circle cx="16" cy="18" r="9.5" fill="'+accent+'"/>' : '<circle cx="16" cy="18" r="9.5" fill="'+base+'"/>';
+  return '<svg viewBox="0 0 64 46" width="'+w+'" height="'+h+'" xmlns="http://www.w3.org/2000/svg">' +
+    extra +
+    '<ellipse cx="34" cy="28" rx="18" ry="13" fill="'+base+'"/>' +
+    '<ellipse cx="29" cy="35" rx="9" ry="5" fill="'+accent+'" opacity="0.55"/>' +
+    head +
+    (fam==="duck" ? '' : eyes) +
+    (fam==="duck" ? '<circle cx="14" cy="16" r="1.5" fill="#1c1710"/>' : '') +
+    beak +
+    '<line x1="27" y1="40" x2="25" y2="45" stroke="#3a2a1a" stroke-width="2"/>' +
+    '<line x1="38" y1="40" x2="40" y2="45" stroke="#3a2a1a" stroke-width="2"/>' +
+  '</svg>';
+}
+
+/* ============================================================
+   SIDEBAR — guild chips + bird card grid
+============================================================ */
+var chipListEl = document.getElementById("chipList");
+var activeCats = {}; Object.keys(CATS).forEach(function(k){ activeCats[k]=true; });
+var chipEls = {};
+Object.keys(CATS).forEach(function(key){
+  var val = CATS[key];
+  var el = document.createElement("div");
+
+  el.className = "chip";
+  el.innerHTML = '<span class="dot" style="background:'+val.color+'"></span>'+val.label;
+  el.addEventListener("click", function(){
+    activeCats[key] = !activeCats[key];
+    el.classList.toggle("off", !activeCats[key]);
+    applyCatFilter();
+  });
+  chipEls[key] = el;
+  chipListEl.appendChild(el);
+});
+
+var birdListEl = document.getElementById("birdList");
+var birdCardEls = {};
+BIRDS.slice().sort(function(a,b){ return a.name.localeCompare(b.name); }).forEach(function(b){
+  var card = document.createElement("div");
+  card.className = "bird-card";
+  card.dataset.id = b.id;
+  card.innerHTML = '<div class="name">'+b.name+'</div><div class="bird-icon">'+birdIconSVG(b,44,30)+'</div>';
+  card.addEventListener("click", function(){ focusNode(b.id); });
+  birdCardEls[b.id] = card;
+  birdListEl.appendChild(card);
+});
+
+function applyCatFilter(){
+  Object.keys(nodesById).forEach(function(id){
+    var n = nodesById[id];
+    var show = activeCats[n.bird.cat];
+    n.g.classList.toggle("hidden", !show);
+  });
+  linkEls.forEach(function(l){
+    var show = activeCats[l.source.bird.cat] && activeCats[l.target.bird.cat];
+    l.el.style.display = show ? "" : "none";
+
+  });
+  Object.keys(birdCardEls).forEach(function(id){
+    birdCardEls[id].style.display = activeCats[byId[id].cat] ? "" : "none";
+  });
+}
+
+/* ============================================================
+   SVG SETUP (vanilla, no external libraries)
+============================================================ */
+var svg = document.getElementById("graph");
+var NS = "http://www.w3.org/2000/svg";
+var graphWrap = document.getElementById("graphWrap");
+var width = graphWrap.clientWidth, height = graphWrap.clientHeight;
+
+var defs = document.createElementNS(NS,"defs");
+function makeArrow(id, color){
+  var marker = document.createElementNS(NS,"marker");
+  marker.setAttribute("id", id);
+  marker.setAttribute("viewBox","0 -5 10 10");
+  marker.setAttribute("refX", 20); marker.setAttribute("refY", 0);
+  marker.setAttribute("markerWidth", 7); marker.setAttribute("markerHeight", 7);
+  marker.setAttribute("orient","auto");
+  var path = document.createElementNS(NS,"path");
+  path.setAttribute("d","M0,-5L10,0L0,5"); path.setAttribute("fill", color);
+  marker.appendChild(path);
+  defs.appendChild(marker);
+}
+makeArrow("arrow-soft", "rgba(28,23,16,0.35)");
+makeArrow("arrow-pred", "#c1622e");
+makeArrow("arrow-prey", "#d9a441");
+svg.appendChild(defs);
+
+
+var zoomLayer = document.createElementNS(NS,"g");
+svg.appendChild(zoomLayer);
+var linksLayer = document.createElementNS(NS,"g");
+var nodesLayer = document.createElementNS(NS,"g");
+var labelsLayer = document.createElementNS(NS,"g");
+zoomLayer.appendChild(linksLayer);
+zoomLayer.appendChild(nodesLayer);
+zoomLayer.appendChild(labelsLayer);
+
+/* transform state */
+var view = { x:0, y:0, k:1 };
+function applyTransform(){
+  zoomLayer.setAttribute("transform","translate("+view.x+","+view.y+") scale("+view.k+")");
+}
+applyTransform();
+
+/* ============================================================
+   NODES + LINKS (data + simple physics)
+============================================================ */
+var nodesById = {};
+var nodeList = BIRDS.map(function(b){
+  var angle = Math.random()*Math.PI*2;
+  var r = Math.min(width,height)*0.28;
+  var n = {
+    bird:b, id:b.id,
+    x: width/2 + Math.cos(angle)*r + (Math.random()-0.5)*40,
+    y: height/2 + Math.sin(angle)*r + (Math.random()-0.5)*40,
+    vx:0, vy:0, fx:null, fy:null,
+    radius: 8
+  };
+  nodesById[b.id] = n;
+  return n;
+
+});
+
+var linkList = EATS.map(function(pair){
+  return { source: nodesById[pair[0]], target: nodesById[pair[1]] };
+});
+
+/* degree for sizing */
+function degreeOf(id){
+  var c = 0;
+  linkList.forEach(function(l){ if(l.source.id===id || l.target.id===id) c++; });
+  return c;
+}
+nodeList.forEach(function(n){ n.radius = 8 + Math.min(6, degreeOf(n.id)); });
+
+/* build DOM for links */
+var linkEls = linkList.map(function(l){
+  var path = document.createElementNS(NS,"path");
+  path.setAttribute("class","link");
+  path.setAttribute("marker-end","url(#arrow-soft)");
+  linksLayer.appendChild(path);
+  l.el = path;
+  return l;
+});
+
+/* build DOM for nodes + labels */
+nodeList.forEach(function(n){
+  var g = document.createElementNS(NS,"g");
+  g.setAttribute("class","node");
+  var circle = document.createElementNS(NS,"circle");
+  circle.setAttribute("r", n.radius);
+  circle.setAttribute("fill", CATS[n.bird.cat].color);
+  g.appendChild(circle);
+
+  nodesLayer.appendChild(g);
+  n.g = g; n.circle = circle;
+
+  var label = document.createElementNS(NS,"text");
+  label.setAttribute("class","node-label");
+  label.setAttribute("text-anchor","middle");
+  label.textContent = n.bird.name;
+  labelsLayer.appendChild(label);
+  n.label = label;
+
+  g.addEventListener("pointerdown", function(ev){ startDrag(ev, n); });
+  g.addEventListener("click", function(ev){ ev.stopPropagation(); focusNode(n.id); });
+});
+
+/* ============================================================
+   PHYSICS SIMULATION (vanilla, replaces d3-force)
+============================================================ */
+var REPULSION = 2600;
+var LINK_DIST = 125;
+var LINK_STRENGTH = 0.045;
+var CENTER_STRENGTH = 0.012;
+var DAMPING = 0.86;
+var alpha = 1;
+
+function tick(){
+  var n = nodeList.length;
+  for(var i=0;i<n;i++){
+    var a = nodeList[i];
+    for(var j=i+1;j<n;j++){
+      var b = nodeList[j];
+      var dx = a.x-b.x, dy=a.y-b.y;
+      var distSq = dx*dx+dy*dy || 0.01;
+
+      var dist = Math.sqrt(distSq);
+      var minDist = a.radius+b.radius+30;
+      var force = (REPULSION/distSq) * alpha;
+      if(dist < minDist){ force += (minDist-dist)*0.6; }
+      var fx = (dx/dist)*force, fy=(dy/dist)*force;
+      a.vx += fx; a.vy += fy;
+      b.vx -= fx; b.vy -= fy;
+    }
+  }
+  linkList.forEach(function(l){
+    var dx = l.target.x-l.source.x, dy = l.target.y-l.source.y;
+    var dist = Math.sqrt(dx*dx+dy*dy) || 0.01;
+    var diff = (dist-LINK_DIST) * LINK_STRENGTH * alpha;
+    var fx = (dx/dist)*diff, fy=(dy/dist)*diff;
+    l.source.vx += fx; l.source.vy += fy;
+    l.target.vx -= fx; l.target.vy -= fy;
+  });
+  nodeList.forEach(function(a){
+    a.vx += (width/2 - a.x) * CENTER_STRENGTH * alpha;
+    a.vy += (height/2 - a.y) * CENTER_STRENGTH * alpha;
+  });
+  nodeList.forEach(function(a){
+    if(a.fx!=null){ a.x=a.fx; a.y=a.fy; a.vx=0; a.vy=0; return; }
+    a.vx *= DAMPING; a.vy *= DAMPING;
+    a.x += a.vx; a.y += a.vy;
+  });
+  if(alpha > 0.02) alpha *= 0.996; else alpha = 0.02;
+}
+
+function render(){
+  linkEls.forEach(function(l){
+    var dx = l.target.x-l.source.x, dy=l.target.y-l.source.y;
+
+    var dr = Math.sqrt(dx*dx+dy*dy) * 1.6;
+    l.el.setAttribute("d","M"+l.source.x+","+l.source.y+" A"+dr+","+dr+" 0 0,1 "+l.target.x+","+l.target.y);
+  });
+  nodeList.forEach(function(n){
+    n.g.setAttribute("transform","translate("+n.x+","+n.y+")");
+
+    n.label.setAttribute("x", n.x);
+    n.label.setAttribute("y", n.y - (n.radius+8));
+  });
+}
+
+function loop(){
+  tick();
+  render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+window.addEventListener("resize", function(){
+  width = graphWrap.clientWidth; height = graphWrap.clientHeight;
+  alpha = 0.6;
+});
+
+/* ============================================================
+   DRAG (node) + PAN/ZOOM (background)
+============================================================ */
+function clientToLayer(clientX, clientY){
+  var rect = svg.getBoundingClientRect();
+  return {
+    x: (clientX - rect.left - view.x) / view.k,
+    y: (clientY - rect.top - view.y) / view.k
+  };
+}
+
+
+var draggingNode = null;
+function startDrag(ev, n){
+  ev.stopPropagation();
+  draggingNode = n;
+  alpha = Math.max(alpha, 0.5);
+  var p = clientToLayer(ev.clientX, ev.clientY);
+  n.fx = p.x; n.fy = p.y;
+  window.addEventListener("pointermove", onDragMove);
+  window.addEventListener("pointerup", onDragEnd);
+}
+function onDragMove(ev){
+  if(!draggingNode) return;
+  var p = clientToLayer(ev.clientX, ev.clientY);
+  draggingNode.fx = p.x; draggingNode.fy = p.y;
+}
+function onDragEnd(){
+  if(draggingNode){ draggingNode.fx = null; draggingNode.fy = null; }
+  draggingNode = null;
+  window.removeEventListener("pointermove", onDragMove);
+  window.removeEventListener("pointerup", onDragEnd);
+}
+
+var panning = false, panStart = null, viewStart = null;
+svg.addEventListener("pointerdown", function(ev){
+  if(ev.target !== svg) return;
+  panning = true;
+  svg.classList.add("panning");
+  panStart = { x: ev.clientX, y: ev.clientY };
+  viewStart = { x: view.x, y: view.y };
+});
+window.addEventListener("pointermove", function(ev){
+
+  if(!panning) return;
+  view.x = viewStart.x + (ev.clientX - panStart.x);
+  view.y = viewStart.y + (ev.clientY - panStart.y);
+  applyTransform();
+});
+window.addEventListener("pointerup", function(){
+  panning = false; svg.classList.remove("panning");
+});
+svg.addEventListener("click", function(ev){
+  if(ev.target === svg) clearFocus();
+});
+svg.addEventListener("wheel", function(ev){
+  ev.preventDefault();
+  var rect = svg.getBoundingClientRect();
+  var mx = ev.clientX-rect.left, my = ev.clientY-rect.top;
+  var prevK = view.k;
+  var newK = Math.min(3, Math.max(0.3, view.k * (ev.deltaY<0 ? 1.08 : 0.92)));
+  view.x = mx - (mx-view.x) * (newK/prevK);
+  view.y = my - (my-view.y) * (newK/prevK);
+  view.k = newK;
+  applyTransform();
+}, { passive:false });
+
+/* ============================================================
+   FOCUS / DETAIL LOGIC
+============================================================ */
+var currentId = null;
+
+function relLists(id){
+  var preyOf = [], predatorsOf = [];
+  linkList.forEach(function(l){
+    if(l.source.id===id) preyOf.push(l.target.id);
+
+    if(l.target.id===id) predatorsOf.push(l.source.id);
+  });
+  return { preyOf:preyOf, predatorsOf:predatorsOf };
+}
+
+function focusNode(id){
+  currentId = id;
+  var rel = relLists(id);
+  var connected = {}; connected[id]=true;
+  rel.preyOf.forEach(function(x){connected[x]=true;});
+  rel.predatorsOf.forEach(function(x){connected[x]=true;});
+
+  nodeList.forEach(function(n){
+    n.g.classList.toggle("dim", !connected[n.id]);
+    n.label.classList.toggle("dim", !connected[n.id]);
+    n.label.classList.toggle("focused", n.id===id);
+  });
+
+  linkEls.forEach(function(l){
+    var isPred = l.source.id===id;
+    var isPrey = l.target.id===id;
+    l.el.classList.toggle("as-predator", isPred);
+    l.el.classList.toggle("as-prey", isPrey);
+    l.el.classList.toggle("dim", !isPred && !isPrey);
+    l.el.setAttribute("marker-end", isPred ? "url(#arrow-pred)" : isPrey ? "url(#arrow-prey)" : "url(#arrow-soft)");
+  });
+
+  Object.keys(birdCardEls).forEach(function(bid){
+    birdCardEls[bid].classList.toggle("selected", bid===id);
+  });
+
+  renderDetail(id, rel.preyOf, rel.predatorsOf);
+
+}
+
+function clearFocus(){
+  currentId = null;
+  nodeList.forEach(function(n){
+    n.g.classList.remove("dim");
+    n.label.classList.remove("dim","focused");
+  });
+  linkEls.forEach(function(l){
+    l.el.classList.remove("as-predator","as-prey","dim");
+    l.el.setAttribute("marker-end","url(#arrow-soft)");
+  });
+  Object.keys(birdCardEls).forEach(function(bid){ birdCardEls[bid].classList.remove("selected"); });
+  document.getElementById("detailEmpty").style.display = "block";
+  document.getElementById("detailCard").style.display = "none";
+}
+
+function renderDetail(id, preyOf, predatorsOf){
+  var b = byId[id];
+  var cat = CATS[b.cat];
+  document.getElementById("detailEmpty").style.display = "none";
+  var card = document.getElementById("detailCard");
+  card.style.display = "block";
+
+  function itemsHtml(list, emptyText){
+    if(!list.length) return '<li class="none">'+emptyText+'</li>';
+    return list.map(function(pid){
+      var p = byId[pid];
+      return '<li data-id="'+p.id+'"><span class="icon-16">'+birdIconSVG(p,22,16)+'</span>'+p.name+'</li>';
+    }).join("");
+  }
+
+
+  card.innerHTML =
+    '<div class="card">' +
+      '<span class="cat-tag" style="background:'+cat.color+'22; color:'+cat.color+'; border:1px solid '+cat.color+'55">'+cat.label+'</span>' +
+      '<h3>'+b.name+'</h3>' +
+      '<div class="latin">'+b.latin+'</div>' +
+      '<div class="bird-icon-big">'+birdIconSVG(b,84,58)+'</div>' +
+      '<div class="stat-row">' +
+        '<div class="stat"><b>'+preyOf.length+'</b>hunts</div>' +
+        '<div class="stat"><b>'+predatorsOf.length+'</b>hunted by</div>' +
+      '</div>' +
+      '<div class="rel-section"><h4 class="pred">&#10553; Preys on</h4><ul class="rel-list">'+itemsHtml(preyOf,"No bird prey recorded — hunts fish, mammals, or insects instead.")+'</ul></div>' +
+      '<div class="rel-section"><h4 class="prey">&#10552; Preyed on by</h4><ul class="rel-list">'+itemsHtml(predatorsOf,"No common avian predator — sits near the top of the web.")+'</ul></div>' +
+    '</div>';
+
+  card.querySelectorAll(".rel-list li[data-id]").forEach(function(li){
+    li.addEventListener("click", function(){ focusNode(li.dataset.id); });
+  });
+}
+
+/* ============================================================
+   CONTROLS: reset + search
+============================================================ */
+document.getElementById("resetBtn").addEventListener("click", function(){
+  clearFocus();
+  Object.keys(CATS).forEach(function(k){ activeCats[k]=true; chipEls[k].classList.remove("off"); });
+  applyCatFilter();
+  document.getElementById("search").value = "";
+  view = { x:0, y:0, k:1 }; applyTransform();
+  alpha = 0.7;
+});
+
+document.getElementById("search").addEventListener("input", function(e){
+
+  var q = e.target.value.trim().toLowerCase();
+  if(!q){
+    nodeList.forEach(function(n){ n.g.classList.remove("dim"); n.label.classList.remove("dim"); });
+    return;
+  }
+  var matches = BIRDS.filter(function(b){ return b.name.toLowerCase().indexOf(q)!==-1; });
+  var matchIds = {}; matches.forEach(function(b){ matchIds[b.id]=true; });
+  nodeList.forEach(function(n){
+    var show = matchIds[n.id];
+    n.g.classList.toggle("dim", !show);
+    n.label.classList.toggle("dim", !show);
+  });
+  if(matches.length===1) focusNode(matches[0].id);
+});
+
+})();
+</script>
+</body>
+</html>

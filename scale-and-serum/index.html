@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scale &amp; Serum — Snake Venom Classification Web</title>
+<style>
+  :root{
+    --bg-0:#ffffff;
+    --ink:#1c1710;
+    --ink-dim:#6b6152;
+    --line-soft: rgba(28,23,16,0.13);
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; height:100%; background:var(--bg-0); color:var(--ink);
+    font-family: Georgia, "Iowan Old Style", serif; overflow:hidden; }
+
+  header{
+    position:relative; z-index:2; padding:20px 28px 12px 28px;
+    display:flex; align-items:baseline; justify-content:space-between; gap:20px; flex-wrap:wrap;
+    border-bottom:1px solid var(--line-soft);
+  }
+  .brand{display:flex; align-items:baseline; gap:14px;}
+  .brand h1{ font-size:26px; margin:0; color:var(--ink); font-weight:700; }
+  .brand h1 em{ color:#6a3fa0; font-style:italic; }
+  .brand .sub{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2.5px; text-transform:uppercase; color:var(--ink-dim); opacity:0.85; }
+  .field-note{ font-family:Arial,sans-serif; font-size:12px; color:var(--ink-dim); max-width:360px; line-height:1.5; text-align:right; }
+  .field-note b{color:var(--ink);}
+
+  #app{ position:relative; z-index:1; display:flex; height:calc(100% - 84px); }
+
+  #rail{ width:250px; flex:0 0 250px; padding:16px 12px 16px 24px; display:flex; flex-direction:column; gap:12px; font-family:Arial,sans-serif; overflow-y:auto; }
+
+  .rail-block h2{ font-family:Georgia,serif; font-size:11.5px; letter-spacing:1.5px; text-transform:uppercase; color:var(--ink-dim); margin:0 0 7px 0; font-weight:700; }
+  #search{ width:100%; padding:8px 11px; border-radius:8px; border:1px solid rgba(28,23,16,0.25); background:rgba(28,23,16,0.04); color:var(--ink); font-size:13px; font-family:inherit; }
+  #search::placeholder{ color:var(--ink-dim); opacity:0.7; }
+  #search:focus{ outline:none; border-color:#6a3fa0; }
+
+  .chip-list{ display:flex; flex-direction:column; gap:4px; }
+  .chip{ display:flex; align-items:center; gap:8px; padding:4px 7px; border-radius:7px; cursor:pointer; font-size:11.5px; color:var(--ink); user-select:none; transition: background 0.15s, opacity 0.15s; }
+  .chip:hover{ background:rgba(28,23,16,0.06); }
+  .chip.off{ opacity:0.35; }
+  .chip .dot{ width:9px; height:9px; border-radius:50%; flex:0 0 9px; }
+  .chip .sw{ width:9px; height:9px; flex:0 0 9px; border-radius:2px; }
+
+  #snakeList{ display:grid; grid-template-columns:1fr 1fr; gap:6px; max-height:260px; overflow-y:auto; padding-right:2px; }
+  .snake-card{
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+    padding:6px 4px 5px 4px; border-radius:9px; cursor:pointer; text-align:center;
+    border:1px solid rgba(28,23,16,0.12); background:rgba(28,23,16,0.02);
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .snake-card:hover{ background:rgba(28,23,16,0.07); }
+  .snake-card.selected{ background:rgba(106,63,160,0.12); border-color:#6a3fa0; }
+  .snake-card .name{ font-size:9.7px; color:var(--ink-dim); line-height:1.15; }
+  .snake-card.selected .name{ color:var(--ink); font-weight:700; }
+  .snake-card .snake-icon svg{ display:block; }
+  .grade-dots{ display:flex; gap:2px; margin-top:1px; }
+  .grade-dots span{ width:5px; height:5px; border-radius:50%; background:rgba(28,23,16,0.15); }
+
+  button.reset{ margin-top:2px; padding:7px 10px; border-radius:8px; cursor:pointer; border:1px solid rgba(28,23,16,0.25); background:transparent; color:var(--ink-dim); font-family:inherit; font-size:11.5px; letter-spacing:0.5px; transition: border-color 0.15s, color 0.15s; }
+  button.reset:hover{ border-color:#6a3fa0; color:#6a3fa0; }
+
+  #graphWrap{ flex:1 1 auto; position:relative; }
+  svg#graph{ width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
+
+  svg#graph.panning{ cursor:grabbing; }
+
+  .link{ fill:none; stroke:var(--line-soft); stroke-width:1.3px; transition: stroke 0.2s, opacity 0.2s; }
+  .link.hl-toxin{ stroke-width:2.2px; opacity:0.95; }
+  .link.hl-grade{ stroke-width:2.2px; opacity:0.95; stroke-dasharray:5,3; }
+  .link.dim{ opacity:0.05; }
+
+  .node-label{ font-family:Arial,sans-serif; font-size:10px; fill:var(--ink-dim); pointer-events:none; transition: fill 0.2s, opacity 0.2s; }
+  .node-label.hub{ font-size:11.5px; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; }
+  .node-label.focused{ fill:var(--ink); font-weight:700; }
+  .node-label.dim{ opacity:0.15; }
+
+  .node circle{ stroke:var(--bg-0); stroke-width:2px; cursor:pointer; transition: opacity 0.2s; }
+  .node.dim circle{ opacity:0.15; }
+  .node.hidden{ display:none; }
+  .node.hub circle{ stroke-width:3px; }
+
+  #hint{ position:absolute; bottom:12px; left:16px; font-family:Arial,sans-serif; font-size:11px; color:var(--ink-dim); opacity:0.6; pointer-events:none; }
+
+  #detail{ width:300px; flex:0 0 300px; padding:18px 24px 18px 14px; overflow-y:auto; font-family:Arial,sans-serif; }
+  #detail .empty{ color:var(--ink-dim); font-size:13px; line-height:1.6; margin-top:40px; font-family:Georgia,serif; font-style:italic; opacity:0.75; }
+  .card{ background:rgba(28,23,16,0.03); border:1px solid rgba(28,23,16,0.13); border-radius:14px; padding:16px; }
+  .card .cat-tag{ display:inline-block; font-size:9.5px; letter-spacing:1.5px; text-transform:uppercase; padding:3px 9px; border-radius:20px; margin:0 4px 8px 0; font-weight:700; }
+  .card h3{ font-family:Georgia,serif; font-size:19px; margin:0 0 2px 0; color:var(--ink); }
+  .card .latin{ font-size:11.5px; font-style:italic; color:var(--ink-dim); margin-bottom:8px; }
+  .card .snake-icon-big{ display:flex; justify-content:center; margin:8px 0 10px 0; }
+  .card .note{ font-size:12px; line-height:1.55; color:var(--ink); margin:10px 0; font-family:Georgia,serif; }
+  .grade-meter{ display:flex; align-items:center; gap:8px; margin:6px 0 10px 0; }
+  .grade-meter .dots{ display:flex; gap:3px; }
+  .grade-meter .dots span{ width:9px; height:9px; border-radius:50%; background:rgba(28,23,16,0.13); }
+  .grade-meter .glabel{ font-size:11.5px; font-weight:700; }
+  .rel-section{ margin-top:12px; }
+
+  .rel-section h4{ font-size:10.5px; letter-spacing:1.5px; text-transform:uppercase; margin:0 0 7px 0; color:var(--ink-dim); }
+  .rel-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; }
+  .rel-list li{ font-size:12px; color:var(--ink); padding:5px 9px; border-radius:7px; background:rgba(28,23,16,0.03); cursor:pointer; display:flex; align-items:center; gap:8px; transition: background 0.15s; }
+  .rel-list li:hover{ background:rgba(28,23,16,0.09); }
+  .rel-list .icon-16 svg{ display:block; }
+  .hub-desc{ font-size:12px; line-height:1.55; color:var(--ink); margin-bottom:10px; font-family:Georgia,serif; font-style:italic; }
+
+  ::-webkit-scrollbar{ width:7px; height:7px; }
+  ::-webkit-scrollbar-thumb{ background:rgba(28,23,16,0.15); border-radius:10px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Scale &amp; <em>Serum</em></h1>
+    <span class="sub">matching venom to toxin type &amp; severity</span>
+  </div>
+  <div class="field-note">Click any snake to see both its <b style="color:#6a3fa0">toxin family</b> and its <b style="color:#c1442c">severity grade</b> — or click a hub to see every snake that matches it.</div>
+</header>
+
+<div id="app">
+  <aside id="rail">
+    <div class="rail-block">
+      <h2>Find a snake</h2>
+      <input id="search" type="text" placeholder="e.g. Cobra, Viper…" autocomplete="off">
+    </div>
+    <div class="rail-block">
+      <h2>Toxin family</h2>
+      <div class="chip-list" id="chipToxin"></div>
+    </div>
+
+    <div class="rail-block">
+      <h2>Severity grade</h2>
+      <div class="chip-list" id="chipGrade"></div>
+    </div>
+    <div class="rail-block" style="flex:1; min-height:0; display:flex; flex-direction:column;">
+      <h2>All 20 snakes</h2>
+      <div id="snakeList"></div>
+    </div>
+    <button class="reset" id="resetBtn">↺ Reset view</button>
+  </aside>
+
+  <div id="graphWrap">
+    <svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="hint">Solid line → toxin family · dashed line → severity grade · drag to rearrange · scroll to zoom</div>
+  </div>
+
+  <aside id="detail">
+    <div class="empty" id="detailEmpty">Select a snake — or a toxin/grade hub — to see how it matches up.</div>
+    <div id="detailCard" style="display:none;"></div>
+  </aside>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   DATA — 20 venomous snakes matched to toxin family + severity grade
+============================================================ */
+var TOXIN = {
+  neurotoxic: { label:"Neurotoxic", color:"#6a3fa0", desc:"Blocks nerve-to-muscle signaling, which can cause drooping eyelids, slurred speech, and paralysis of breathing muscles in severe cases." },
+  hemotoxic:  { label:"Hemotoxic",  color:"#b3401f", desc:"Disrupts normal blood clotting and damages blood vessels, leading to bruising, internal bleeding, or uncontrolled clotting." },
+
+  cytotoxic:  { label:"Cytotoxic",  color:"#1f7a5c", desc:"Destroys tissue at and around the bite site, causing severe swelling, blistering, and localized necrosis." },
+  mixed:      { label:"Mixed / Multi-toxin", color:"#a8761c", desc:"Combines two or more toxin actions at once — often nerve and blood-clotting effects together — complicating treatment." }
+};
+var GRADE = {
+  moderate:       { label:"Moderate",        color:"#e8c547", rank:1 },
+  high:           { label:"High",            color:"#e08a3c", rank:2 },
+  very_high:      { label:"Very High",       color:"#c1442c", rank:3 },
+  extremely_high: { label:"Extremely High",  color:"#7a1f1f", rank:4 }
+};
+
+var SNAKES = [
+  { id:"inland_taipan", name:"Inland Taipan", latin:"Oxyuranus microlepidotus", toxin:"neurotoxic", grade:"extremely_high",
+    note:"Holds the record for the most toxic venom of any land snake by laboratory testing, though bites on humans are exceptionally rare." },
+  { id:"eastern_brown", name:"Eastern Brown Snake", latin:"Pseudonaja textilis", toxin:"mixed", grade:"extremely_high",
+    note:"Causes more snakebite deaths in Australia than any other species; venom combines paralytic and clot-triggering effects." },
+  { id:"many_banded_krait", name:"Many-banded Krait", latin:"Bungarus multicinctus", toxin:"neurotoxic", grade:"extremely_high",
+    note:"Bites are often painless at first, which can delay treatment even though the neurotoxins are extremely potent." },
+  { id:"coastal_taipan", name:"Coastal Taipan", latin:"Oxyuranus scutellatus", toxin:"mixed", grade:"very_high",
+    note:"Fast-acting nerve toxins combined with clotting-factor activators made it greatly feared before antivenom was developed." },
+  { id:"black_mamba", name:"Black Mamba", latin:"Dendroaspis polylepis", toxin:"neurotoxic", grade:"very_high",
+    note:"One of Africa's most feared snakes; untreated bites can lead to paralysis and cardiac collapse within hours." },
+  { id:"philippine_cobra", name:"Philippine Cobra", latin:"Naja philippinensis", toxin:"neurotoxic", grade:"very_high",
+    note:"Can accurately spit venom toward a threat's eyes in addition to delivering a highly potent bite." },
+  { id:"tiger_snake", name:"Tiger Snake", latin:"Notechis scutatus", toxin:"mixed", grade:"very_high",
+    note:"Venom combines nerve, blood-clotting, and muscle-damaging toxins, making it one of Australia's most medically significant snakes." },
+  { id:"mojave_rattlesnake", name:"Mojave Rattlesnake", latin:"Crotalus scutulatus", toxin:"mixed", grade:"very_high",
+    note:"Some populations carry a rare rattlesnake neurotoxin in addition to the tissue-damaging compounds typical of vipers." },
+  { id:"king_cobra", name:"King Cobra", latin:"Ophiophagus hannah", toxin:"neurotoxic", grade:"high",
+    note:"The world's longest venomous snake; a single bite delivers a very large volume of neurotoxin." },
+  { id:"indian_cobra", name:"Indian Cobra", latin:"Naja naja", toxin:"neurotoxic", grade:"high",
+    note:"One of India's 'Big Four' snakes, responsible for a large share of the country's serious snakebite cases." },
+  { id:"death_adder", name:"Death Adder", latin:"Acanthophis antarcticus", toxin:"neurotoxic", grade:"high",
+
+    note:"An ambush predator that lures prey with a worm-like tail tip, and strikes faster than almost any other snake." },
+  { id:"russells_viper", name:"Russell's Viper", latin:"Daboia russelii", toxin:"hemotoxic", grade:"high",
+    note:"A member of the 'Big Four'; its venom disrupts blood clotting and can lead to kidney failure if untreated." },
+  { id:"eastern_diamondback", name:"Eastern Diamondback Rattlesnake", latin:"Crotalus adamanteus", toxin:"hemotoxic", grade:"high",
+    note:"The largest rattlesnake species; its bite can cause severe tissue damage and major blood loss." },
+  { id:"fer_de_lance", name:"Fer-de-Lance", latin:"Bothrops asper", toxin:"hemotoxic", grade:"high",
+    note:"Responsible for the majority of snakebite injuries across Central America, largely due to its wide range and camouflage." },
+  { id:"gaboon_viper", name:"Gaboon Viper", latin:"Bitis gabonica", toxin:"cytotoxic", grade:"high",
+    note:"Has the longest fangs of any venomous snake and delivers one of the largest venom doses of any species." },
+  { id:"boomslang", name:"Boomslang", latin:"Dispholidus typus", toxin:"hemotoxic", grade:"high",
+    note:"A rear-fanged tree snake whose venom causes delayed but severe internal bleeding, sometimes hours after the bite." },
+  { id:"saw_scaled_viper", name:"Saw-scaled Viper", latin:"Echis carinatus", toxin:"hemotoxic", grade:"high",
+    note:"Despite its small size, it is blamed for more human deaths than any other snake species worldwide." },
+  { id:"puff_adder", name:"Puff Adder", latin:"Bitis arietans", toxin:"cytotoxic", grade:"moderate",
+    note:"Blamed for more snakebite fatalities in Africa than any other species, thanks to its wide range and superb camouflage." },
+  { id:"cottonmouth", name:"Cottonmouth", latin:"Agkistrodon piscivorus", toxin:"hemotoxic", grade:"moderate",
+    note:"Also called the water moccasin; it often stands its ground and displays the white interior of its mouth as a warning." },
+  { id:"copperhead", name:"Copperhead", latin:"Agkistrodon contortrix", toxin:"hemotoxic", grade:"moderate",
+    note:"Bites are relatively common in its range but rarely fatal to healthy adults; venom mainly damages local tissue." }
+];
+
+var byId = {}; SNAKES.forEach(function(s){ byId[s.id]=s; });
+
+/* ============================================================
+   ICONS — original vector snakes, no network needed
+============================================================ */
+var COBRA_IDS = ["king_cobra","indian_cobra","philippine_cobra"];
+var RATTLE_IDS = ["mojave_rattlesnake","eastern_diamondback"];
+var VIPER_IDS = ["russells_viper","saw_scaled_viper","eastern_diamondback","fer_de_lance","gaboon_viper","puff_adder","cottonmouth","copperhead","mojave_rattlesnake"];
+
+function shade(hex, amt){
+  var c = hex.replace("#","");
+
+  var num = parseInt(c,16);
+  var r = Math.min(255,Math.max(0,(num>>16)+amt));
+  var g = Math.min(255,Math.max(0,((num>>8)&0xff)+amt));
+  var b = Math.min(255,Math.max(0,(num&0xff)+amt));
+  return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+
+function snakeIconSVG(s, w, h){
+  w = w||46; h = h||30;
+  var base = TOXIN[s.toxin].color;
+  var accent = shade(base,-35);
+  var isCobra = COBRA_IDS.indexOf(s.id)!==-1;
+  var isRattle = RATTLE_IDS.indexOf(s.id)!==-1;
+  var isViper = VIPER_IDS.indexOf(s.id)!==-1;
+  var strokeW = isViper ? 8 : 6.4;
+
+  var body = '<path d="M4,26 C12,8 20,8 26,20 C32,32 40,32 46,18 C50,10 54,10 58,16" fill="none" stroke="'+base+'" stroke-width="'+strokeW+'" stroke-linecap="round"/>';
+
+  var pattern = "";
+  if(isViper){
+    pattern = [[14,17],[22,15],[30,23],[38,21],[46,15]].map(function(p){
+      return '<path d="M'+p[0]+','+(p[1]-3)+' L'+(p[0]+3)+','+p[1]+' L'+p[0]+','+(p[1]+3)+' L'+(p[0]-3)+','+p[1]+' Z" fill="'+accent+'" opacity="0.85"/>';
+    }).join("");
+  } else if(s.toxin==="mixed" && !isViper){
+    pattern = [[16,15],[28,25],[40,17]].map(function(p){
+      return '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="2" fill="'+accent+'" opacity="0.8"/>';
+    }).join("");
+  }
+
+  var hood = isCobra
+    ? '<path d="M56,8 C64,6 66,14 62,20 C60,13 58,10 54,9 Z" fill="'+base+'" opacity="0.9"/>'
+    : "";
+
+
+  var rattle = isRattle
+    ? '<path d="M2,27 L-2,25 L-2,29 Z" fill="'+accent+'"/><path d="M-1,26 L-4,24 L-4,29 Z" fill="'+accent+'"/>'
+    : "";
+
+  var head = '<ellipse cx="60" cy="15" rx="6.2" ry="4.6" fill="'+base+'"/>';
+  var eye = '<circle cx="61.5" cy="13.5" r="1" fill="#1c1710"/>';
+  var tongue = '<path d="M65,16 L70,14 M65,16 L70,18" stroke="'+accent+'" stroke-width="1.1" fill="none"/>';
+
+  return '<svg viewBox="-6 0 78 34" width="'+w+'" height="'+h+'" xmlns="http://www.w3.org/2000/svg">' +
+    rattle + body + pattern + hood + head + eye + tongue +
+  '</svg>';
+}
+
+function gradeDotsHTML(gradeKey, size){
+  size = size||5;
+  var g = GRADE[gradeKey];
+  var out = '<div class="grade-dots">';
+  for(var i=1;i<=4;i++){
+    var filled = i<=g.rank;
+    out += '<span style="width:'+size+'px;height:'+size+'px;background:'+(filled?g.color:'rgba(28,23,16,0.13)')+'"></span>';
+  }
+  out += '</div>';
+  return out;
+}
+
+/* ============================================================
+   SIDEBAR — toxin chips, grade chips, snake card grid
+============================================================ */
+var chipToxinEl = document.getElementById("chipToxin");
+var chipGradeEl = document.getElementById("chipGrade");
+var activeToxin = {}; Object.keys(TOXIN).forEach(function(k){ activeToxin[k]=true; });
+
+var activeGrade = {}; Object.keys(GRADE).forEach(function(k){ activeGrade[k]=true; });
+var toxinChipEls = {}, gradeChipEls = {};
+
+Object.keys(TOXIN).forEach(function(key){
+  var val = TOXIN[key];
+  var el = document.createElement("div");
+  el.className = "chip";
+  el.innerHTML = '<span class="dot" style="background:'+val.color+'"></span>'+val.label;
+  el.addEventListener("click", function(){
+    activeToxin[key] = !activeToxin[key];
+    el.classList.toggle("off", !activeToxin[key]);
+    applyFilter();
+  });
+  toxinChipEls[key] = el;
+  chipToxinEl.appendChild(el);
+});
+Object.keys(GRADE).forEach(function(key){
+  var val = GRADE[key];
+  var el = document.createElement("div");
+  el.className = "chip";
+  el.innerHTML = '<span class="sw" style="background:'+val.color+'"></span>'+val.label;
+  el.addEventListener("click", function(){
+    activeGrade[key] = !activeGrade[key];
+    el.classList.toggle("off", !activeGrade[key]);
+    applyFilter();
+  });
+  gradeChipEls[key] = el;
+  chipGradeEl.appendChild(el);
+});
+
+var snakeListEl = document.getElementById("snakeList");
+var snakeCardEls = {};
+
+SNAKES.slice().sort(function(a,b){ return a.name.localeCompare(b.name); }).forEach(function(s){
+  var card = document.createElement("div");
+  card.className = "snake-card";
+  card.dataset.id = s.id;
+  card.innerHTML = '<div class="name">'+s.name+'</div><div class="snake-icon">'+snakeIconSVG(s,40,26)+'</div>'+gradeDotsHTML(s.grade);
+  card.addEventListener("click", function(){ focusSnake(s.id); });
+  snakeCardEls[s.id] = card;
+  snakeListEl.appendChild(card);
+});
+
+function applyFilter(){
+  Object.keys(nodesById).forEach(function(id){
+    var n = nodesById[id];
+    var show;
+    if(n.type==="snake"){ show = activeToxin[n.snake.toxin] && activeGrade[n.snake.grade]; }
+    else if(n.type==="hub-toxin"){ show = activeToxin[n.key]; }
+    else { show = activeGrade[n.key]; }
+    n.g.classList.toggle("hidden", !show);
+  });
+  linkEls.forEach(function(l){
+    var sShow = !nodesById[l.source.id].g.classList.contains("hidden");
+    var tShow = !nodesById[l.target.id].g.classList.contains("hidden");
+    l.el.style.display = (sShow && tShow) ? "" : "none";
+  });
+  Object.keys(snakeCardEls).forEach(function(id){
+    var s = byId[id];
+    snakeCardEls[id].style.display = (activeToxin[s.toxin] && activeGrade[s.grade]) ? "" : "none";
+  });
+}
+
+/* ============================================================
+   SVG SETUP (vanilla, no external libraries)
+
+============================================================ */
+var svg = document.getElementById("graph");
+var NS = "http://www.w3.org/2000/svg";
+var graphWrap = document.getElementById("graphWrap");
+var width = graphWrap.clientWidth, height = graphWrap.clientHeight;
+
+var defs = document.createElementNS(NS,"defs");
+svg.appendChild(defs);
+
+var zoomLayer = document.createElementNS(NS,"g");
+svg.appendChild(zoomLayer);
+var linksLayer = document.createElementNS(NS,"g");
+var nodesLayer = document.createElementNS(NS,"g");
+var labelsLayer = document.createElementNS(NS,"g");
+zoomLayer.appendChild(linksLayer);
+zoomLayer.appendChild(nodesLayer);
+zoomLayer.appendChild(labelsLayer);
+
+var view = { x:0, y:0, k:1 };
+function applyTransform(){ zoomLayer.setAttribute("transform","translate("+view.x+","+view.y+") scale("+view.k+")"); }
+applyTransform();
+
+/* ============================================================
+   NODES: snakes + toxin hubs + grade hubs
+============================================================ */
+var nodesById = {};
+var nodeList = [];
+
+Object.keys(TOXIN).forEach(function(key, i){
+  var n = { id:"hub_toxin_"+key, type:"hub-toxin", key:key, label:TOXIN[key].label, color:TOXIN[key].color,
+    x: width*0.22, y: height*(0.2 + i*0.2) , vx:0, vy:0, fx:null, fy:null, radius:20 };
+  nodesById[n.id]=n; nodeList.push(n);
+
+});
+Object.keys(GRADE).forEach(function(key, i){
+  var n = { id:"hub_grade_"+key, type:"hub-grade", key:key, label:GRADE[key].label, color:GRADE[key].color,
+    x: width*0.78, y: height*(0.2 + i*0.2), vx:0, vy:0, fx:null, fy:null, radius:18 };
+  nodesById[n.id]=n; nodeList.push(n);
+});
+SNAKES.forEach(function(s){
+  var angle = Math.random()*Math.PI*2;
+  var r = Math.min(width,height)*0.22;
+  var n = { id:s.id, type:"snake", snake:s,
+    x: width/2 + Math.cos(angle)*r, y: height/2 + Math.sin(angle)*r,
+    vx:0, vy:0, fx:null, fy:null, radius:9 };
+  nodesById[n.id]=n; nodeList.push(n);
+});
+
+var linkList = [];
+SNAKES.forEach(function(s){
+  linkList.push({ source: nodesById[s.id], target: nodesById["hub_toxin_"+s.toxin], kind:"toxin" });
+  linkList.push({ source: nodesById[s.id], target: nodesById["hub_grade_"+s.grade], kind:"grade" });
+});
+
+var linkEls = linkList.map(function(l){
+  var path = document.createElementNS(NS,"path");
+  path.setAttribute("class","link");
+  linksLayer.appendChild(path);
+  l.el = path;
+  return l;
+});
+
+nodeList.forEach(function(n){
+  var g = document.createElementNS(NS,"g");
+  g.setAttribute("class", "node" + (n.type!=="snake" ? " hub" : ""));
+
+  var circle = document.createElementNS(NS,"circle");
+  circle.setAttribute("r", n.radius);
+  if(n.type==="snake"){
+    circle.setAttribute("fill", TOXIN[n.snake.toxin].color);
+    circle.setAttribute("stroke", GRADE[n.snake.grade].color);
+    circle.setAttribute("stroke-width", 3);
+  } else {
+    circle.setAttribute("fill", n.color);
+    circle.setAttribute("fill-opacity", 0.16);
+    circle.setAttribute("stroke", n.color);
+  }
+  g.appendChild(circle);
+  nodesLayer.appendChild(g);
+  n.g = g; n.circle = circle;
+
+  var label = document.createElementNS(NS,"text");
+  label.setAttribute("class", "node-label" + (n.type!=="snake" ? " hub" : ""));
+  label.setAttribute("text-anchor","middle");
+  label.textContent = n.type==="snake" ? n.snake.name : n.label;
+  if(n.type!=="snake"){ label.setAttribute("fill", n.color); }
+  labelsLayer.appendChild(label);
+  n.label_el = label;
+
+  g.addEventListener("pointerdown", function(ev){ startDrag(ev, n); });
+  g.addEventListener("click", function(ev){
+    ev.stopPropagation();
+    if(n.type==="snake") focusSnake(n.id); else focusHub(n);
+  });
+});
+
+/* ============================================================
+   PHYSICS SIMULATION (vanilla, no d3)
+
+============================================================ */
+var REPULSION = 2400;
+var LINK_DIST = 130;
+var LINK_STRENGTH = 0.05;
+var CENTER_STRENGTH = 0.01;
+var DAMPING = 0.86;
+var alpha = 1;
+
+function tick(){
+  var n = nodeList.length;
+  for(var i=0;i<n;i++){
+    var a = nodeList[i];
+    for(var j=i+1;j<n;j++){
+      var b = nodeList[j];
+      var dx = a.x-b.x, dy=a.y-b.y;
+      var distSq = dx*dx+dy*dy || 0.01;
+      var dist = Math.sqrt(distSq);
+      var minDist = a.radius+b.radius+26;
+      var force = (REPULSION/distSq) * alpha;
+      if(dist < minDist){ force += (minDist-dist)*0.6; }
+      var fx = (dx/dist)*force, fy=(dy/dist)*force;
+      a.vx += fx; a.vy += fy;
+      b.vx -= fx; b.vy -= fy;
+    }
+  }
+  linkList.forEach(function(l){
+    var dx = l.target.x-l.source.x, dy = l.target.y-l.source.y;
+    var dist = Math.sqrt(dx*dx+dy*dy) || 0.01;
+    var diff = (dist-LINK_DIST) * LINK_STRENGTH * alpha;
+    var fx = (dx/dist)*diff, fy=(dy/dist)*diff;
+    l.source.vx += fx; l.source.vy += fy;
+    l.target.vx -= fx; l.target.vy -= fy;
+
+  });
+  nodeList.forEach(function(a){
+    if(a.type==="hub-toxin"){ a.vx += (width*0.2 - a.x) * 0.02 * alpha; }
+    else if(a.type==="hub-grade"){ a.vx += (width*0.8 - a.x) * 0.02 * alpha; }
+    a.vy += (height/2 - a.y) * CENTER_STRENGTH * alpha;
+
+  });
+  nodeList.forEach(function(a){
+    if(a.fx!=null){ a.x=a.fx; a.y=a.fy; a.vx=0; a.vy=0; return; }
+    a.vx *= DAMPING; a.vy *= DAMPING;
+    a.x += a.vx; a.y += a.vy;
+  });
+  if(alpha > 0.02) alpha *= 0.996; else alpha = 0.02;
+}
+
+function render(){
+  linkEls.forEach(function(l){
+    var dx = l.target.x-l.source.x, dy=l.target.y-l.source.y;
+    var dr = Math.sqrt(dx*dx+dy*dy) * 1.4;
+    l.el.setAttribute("d","M"+l.source.x+","+l.source.y+" A"+dr+","+dr+" 0 0,1 "+l.target.x+","+l.target.y);
+  });
+  nodeList.forEach(function(n){
+    n.g.setAttribute("transform","translate("+n.x+","+n.y+")");
+    n.label_el.setAttribute("x", n.x);
+    n.label_el.setAttribute("y", n.y - (n.radius+8));
+  });
+}
+
+function loop(){ tick(); render(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+window.addEventListener("resize", function(){
+  width = graphWrap.clientWidth; height = graphWrap.clientHeight;
+
+  alpha = 0.6;
+});
+
+/* ============================================================
+   DRAG (node) + PAN/ZOOM (background)
+============================================================ */
+function clientToLayer(clientX, clientY){
+  var rect = svg.getBoundingClientRect();
+  return { x: (clientX - rect.left - view.x) / view.k, y: (clientY - rect.top - view.y) / view.k };
+}
+var draggingNode = null;
+function startDrag(ev, n){
+  ev.stopPropagation();
+  draggingNode = n;
+  alpha = Math.max(alpha, 0.5);
+  var p = clientToLayer(ev.clientX, ev.clientY);
+  n.fx = p.x; n.fy = p.y;
+  window.addEventListener("pointermove", onDragMove);
+  window.addEventListener("pointerup", onDragEnd);
+}
+function onDragMove(ev){
+  if(!draggingNode) return;
+  var p = clientToLayer(ev.clientX, ev.clientY);
+  draggingNode.fx = p.x; draggingNode.fy = p.y;
+}
+function onDragEnd(){
+  if(draggingNode){ draggingNode.fx = null; draggingNode.fy = null; }
+  draggingNode = null;
+  window.removeEventListener("pointermove", onDragMove);
+  window.removeEventListener("pointerup", onDragEnd);
+}
+var panning = false, panStart = null, viewStart = null;
+
+svg.addEventListener("pointerdown", function(ev){
+  if(ev.target !== svg) return;
+  panning = true; svg.classList.add("panning");
+  panStart = { x: ev.clientX, y: ev.clientY };
+  viewStart = { x: view.x, y: view.y };
+});
+window.addEventListener("pointermove", function(ev){
+  if(!panning) return;
+  view.x = viewStart.x + (ev.clientX - panStart.x);
+  view.y = viewStart.y + (ev.clientY - panStart.y);
+  applyTransform();
+});
+window.addEventListener("pointerup", function(){ panning = false; svg.classList.remove("panning"); });
+svg.addEventListener("click", function(ev){ if(ev.target === svg) clearFocus(); });
+svg.addEventListener("wheel", function(ev){
+  ev.preventDefault();
+  var rect = svg.getBoundingClientRect();
+  var mx = ev.clientX-rect.left, my = ev.clientY-rect.top;
+  var prevK = view.k;
+  var newK = Math.min(3, Math.max(0.3, view.k * (ev.deltaY<0 ? 1.08 : 0.92)));
+  view.x = mx - (mx-view.x) * (newK/prevK);
+  view.y = my - (my-view.y) * (newK/prevK);
+  view.k = newK;
+  applyTransform();
+}, { passive:false });
+
+/* ============================================================
+   FOCUS / DETAIL LOGIC
+============================================================ */
+function clearVisualState(){
+  nodeList.forEach(function(n){ n.g.classList.remove("dim"); n.label_el.classList.remove("dim","focused"); });
+  linkEls.forEach(function(l){ l.el.classList.remove("hl-toxin","hl-grade","dim"); l.el.setAttribute("stroke", ""); });
+
+  Object.keys(snakeCardEls).forEach(function(id){ snakeCardEls[id].classList.remove("selected"); });
+}
+
+function focusSnake(id){
+  clearVisualState();
+  var s = byId[id];
+  var toxinHubId = "hub_toxin_"+s.toxin, gradeHubId = "hub_grade_"+s.grade;
+  var connected = {}; connected[id]=true; connected[toxinHubId]=true; connected[gradeHubId]=true;
+
+  nodeList.forEach(function(n){
+    n.g.classList.toggle("dim", !connected[n.id]);
+    n.label_el.classList.toggle("dim", !connected[n.id]);
+    n.label_el.classList.toggle("focused", n.id===id);
+  });
+  linkEls.forEach(function(l){
+    var involves = l.source.id===id || l.target.id===id;
+    l.el.classList.toggle("dim", !involves);
+    if(involves){
+      l.el.classList.add(l.kind==="toxin" ? "hl-toxin" : "hl-grade");
+      l.el.setAttribute("stroke", l.kind==="toxin" ? TOXIN[s.toxin].color : GRADE[s.grade].color);
+    }
+  });
+  snakeCardEls[id].classList.add("selected");
+  renderSnakeDetail(s);
+}
+
+function focusHub(hubNode){
+  clearVisualState();
+  var isToxin = hubNode.type==="hub-toxin";
+  var members = SNAKES.filter(function(s){ return isToxin ? s.toxin===hubNode.key : s.grade===hubNode.key; });
+  var connected = {}; connected[hubNode.id]=true;
+  members.forEach(function(s){ connected[s.id]=true; });
+
+
+  nodeList.forEach(function(n){
+    n.g.classList.toggle("dim", !connected[n.id]);
+    n.label_el.classList.toggle("dim", !connected[n.id]);
+    n.label_el.classList.toggle("focused", n.id===hubNode.id);
+  });
+  linkEls.forEach(function(l){
+    var involves = (l.target.id===hubNode.id || l.source.id===hubNode.id) && l.kind===(isToxin?"toxin":"grade");
+    l.el.classList.toggle("dim", !involves);
+    if(involves){
+      l.el.classList.add(isToxin ? "hl-toxin" : "hl-grade");
+      l.el.setAttribute("stroke", hubNode.color);
+    }
+  });
+  members.forEach(function(s){ snakeCardEls[s.id].classList.add("selected"); });
+  renderHubDetail(hubNode, members, isToxin);
+}
+
+function clearFocus(){
+  clearVisualState();
+  document.getElementById("detailEmpty").style.display = "block";
+  document.getElementById("detailCard").style.display = "none";
+}
+
+function renderSnakeDetail(s){
+  document.getElementById("detailEmpty").style.display = "none";
+  var card = document.getElementById("detailCard");
+  card.style.display = "block";
+  var tox = TOXIN[s.toxin], gr = GRADE[s.grade];
+
+  card.innerHTML =
+    '<div class="card">' +
+
+      '<span class="cat-tag" style="background:'+tox.color+'22; color:'+tox.color+'; border:1px solid '+tox.color+'55">'+tox.label+'</span>' +
+      '<span class="cat-tag" style="background:'+gr.color+'22; color:'+gr.color+'; border:1px solid '+gr.color+'55">'+gr.label+'</span>' +
+      '<h3>'+s.name+'</h3>' +
+      '<div class="latin">'+s.latin+'</div>' +
+      '<div class="snake-icon-big">'+snakeIconSVG(s,90,58)+'</div>' +
+      '<div class="grade-meter"><div class="dots">'+[1,2,3,4].map(function(i){ return '<span style="background:'+(i<=gr.rank?gr.color:'rgba(28,23,16,0.13)')+'"></span>'; }).join("")+'</div><span class="glabel" style="color:'+gr.color+'">'+gr.label+'</span></div>' +
+      '<div class="note">'+s.note+'</div>' +
+      '<div class="rel-section"><h4>Toxin family</h4><div class="hub-desc">'+tox.desc+'</div></div>' +
+      '<div class="rel-section"><h4>Other '+tox.label.toLowerCase()+' snakes</h4><ul class="rel-list">'+
+        SNAKES.filter(function(o){ return o.toxin===s.toxin && o.id!==s.id; }).map(function(o){
+          return '<li data-id="'+o.id+'"><span class="icon-16">'+snakeIconSVG(o,22,15)+'</span>'+o.name+'</li>';
+        }).join("") +
+      '</ul></div>' +
+    '</div>';
+
+  card.querySelectorAll(".rel-list li[data-id]").forEach(function(li){
+    li.addEventListener("click", function(){ focusSnake(li.dataset.id); });
+  });
+}
+
+function renderHubDetail(hubNode, members, isToxin){
+  document.getElementById("detailEmpty").style.display = "none";
+  var card = document.getElementById("detailCard");
+  card.style.display = "block";
+  var desc = isToxin ? TOXIN[hubNode.key].desc : "Snakes ranked at this severity based on venom potency, typical clinical effect, and medical significance.";
+
+  card.innerHTML =
+    '<div class="card">' +
+      '<span class="cat-tag" style="background:'+hubNode.color+'22; color:'+hubNode.color+'; border:1px solid '+hubNode.color+'55">'+(isToxin?"Toxin family":"Severity grade")+'</span>' +
+      '<h3>'+hubNode.label+'</h3>' +
+      '<div class="hub-desc">'+desc+'</div>' +
+      '<div class="rel-section"><h4>'+members.length+' matching snakes</h4><ul class="rel-list">'+
+
+        members.map(function(o){
+          return '<li data-id="'+o.id+'"><span class="icon-16">'+snakeIconSVG(o,22,15)+'</span>'+o.name+'</li>';
+        }).join("") +
+      '</ul></div>' +
+    '</div>';
+
+  card.querySelectorAll(".rel-list li[data-id]").forEach(function(li){
+    li.addEventListener("click", function(){ focusSnake(li.dataset.id); });
+  });
+}
+
+/* ============================================================
+   CONTROLS: reset + search
+============================================================ */
+document.getElementById("resetBtn").addEventListener("click", function(){
+  clearFocus();
+  Object.keys(TOXIN).forEach(function(k){ activeToxin[k]=true; toxinChipEls[k].classList.remove("off"); });
+  Object.keys(GRADE).forEach(function(k){ activeGrade[k]=true; gradeChipEls[k].classList.remove("off"); });
+  applyFilter();
+  document.getElementById("search").value = "";
+  view = { x:0, y:0, k:1 }; applyTransform();
+  alpha = 0.7;
+});
+
+document.getElementById("search").addEventListener("input", function(e){
+  var q = e.target.value.trim().toLowerCase();
+  if(!q){
+    nodeList.forEach(function(n){ n.g.classList.remove("dim"); n.label_el.classList.remove("dim"); });
+    return;
+  }
+  var matches = SNAKES.filter(function(s){ return s.name.toLowerCase().indexOf(q)!==-1; });
+  var matchIds = {}; matches.forEach(function(s){ matchIds[s.id]=true; });
+
+  nodeList.forEach(function(n){
+    var show = n.type!=="snake" ? true : matchIds[n.id];
+    n.g.classList.toggle("dim", !show);
+    n.label_el.classList.toggle("dim", !show);
+  });
+  if(matches.length===1) focusSnake(matches[0].id);
+});
+
+})();
+</script>
+</body>
+</html>
